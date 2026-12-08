@@ -1,6 +1,6 @@
 import type { Scene } from '../data/journey';
 
-// Flat-silhouette roadside scenery, drawn on a canvas behind the signs.
+// Pixel-art roadside scenery, drawn on a low-resolution canvas behind the signs.
 // Each stop names a reusable scene theme; nothing here knows about specific jobs.
 // Geometry is in "design units" (a ~820px-tall viewport), multiplied by `s` at draw time.
 
@@ -331,7 +331,7 @@ function drawItem(ctx: Ctx, it: Item, x: number, y: number, s: number, color: st
       ctx.fillRect(mast, y - h, 8 * s, h);
       ctx.fillRect(mast - w * 0.25, y - h, w, 7 * s);
       ctx.fillRect(mast - w * 0.25, y - h + 7 * s, 14 * s, 12 * s);
-      ctx.lineWidth = 1.5 * s;
+      ctx.lineWidth = 4 * s; // at least a scene pixel wide, or it breaks up when pixelated
       ctx.beginPath();
       ctx.moveTo(mast + w * 0.62, y - h + 7 * s);
       ctx.lineTo(mast + w * 0.62, y - h * 0.45);
@@ -347,13 +347,14 @@ function drawItem(ctx: Ctx, it: Item, x: number, y: number, s: number, color: st
     case 'palm': {
       const topX = x + w * (0.35 + it.v * 0.3);
       const topY = y - h;
-      ctx.lineWidth = 6 * s;
+      // Thick enough to stay unbroken at pixel scale.
+      ctx.lineWidth = 8 * s;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(x + w / 2, y);
       ctx.quadraticCurveTo(x + w / 2, y - h * 0.5, topX, topY);
       ctx.stroke();
-      ctx.lineWidth = 4 * s;
+      ctx.lineWidth = 7 * s;
       for (let f = 0; f < 7; f++) {
         const a = -Math.PI + (f / 6) * Math.PI;
         const len = (30 + (f % 2) * 8) * s;
@@ -412,35 +413,42 @@ function drawLayer(
   sink: number,
   color: string,
   light: string,
+  px: number,
+  under: Ctx,
   water: string,
 ) {
+  const snap = (v: number) => Math.round(v / px) * px;
   const { spec, items, ph, maxH } = layer;
-  const drop = sink * maxH * s * 1.05;
+  const drop = snap(sink * maxH * s * 1.05);
+
+  // Water fades as the theme sinks, so it goes straight onto the canvas underneath
+  // (the silhouette buffer only keeps fully opaque or fully clear pixels).
+  let y = baseY;
+  if (spec.water) {
+    const wh = snap(spec.water * s);
+    under.globalAlpha = 1 - sink;
+    under.fillStyle = water;
+    under.fillRect(0, baseY - wh, W, wh);
+    under.globalAlpha = 1;
+    y = baseY - wh;
+  }
+  y += drop;
+
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, W, baseY);
   ctx.clip();
-
-  let y = baseY;
-  if (spec.water) {
-    const wh = spec.water * s;
-    ctx.globalAlpha = 1 - sink;
-    ctx.fillStyle = water;
-    ctx.fillRect(0, baseY - wh, W, wh);
-    ctx.globalAlpha = 1;
-    y = baseY - wh;
-  }
-  y += drop;
 
   if (spec.ridge) {
     const { base, amp } = spec.ridge;
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.moveTo(0, baseY + drop);
-    for (let sx = 0; sx <= W + 8; sx += 8) {
+    // One sample per scene pixel: the camera moves in whole pixels, so the ridge never wobbles.
+    for (let sx = 0; sx <= W + px; sx += px) {
       const wx = (sx + offset) / s;
       const n = 0.5 + 0.28 * Math.sin(wx * 0.004 + ph[0]) + 0.14 * Math.sin(wx * 0.011 + ph[1]) + 0.08 * Math.sin(wx * 0.027 + ph[2]);
-      ctx.lineTo(sx, y - (base + amp * n) * s);
+      ctx.lineTo(sx, snap(y - (base + amp * n) * s));
     }
     ctx.lineTo(W, baseY + drop);
     ctx.closePath();
@@ -449,8 +457,9 @@ function drawLayer(
 
   if (spec.rail) {
     ctx.fillStyle = color;
-    ctx.fillRect(0, y - 20 * s, W, 2.5 * s);
-    ctx.fillRect(0, y - 11 * s, W, 2.5 * s);
+    const bar = Math.max(px, snap(2.5 * s));
+    ctx.fillRect(0, snap(y - 20 * s), W, bar);
+    ctx.fillRect(0, snap(y - 11 * s), W, bar);
   }
 
   const P = spec.period * s;
@@ -458,7 +467,7 @@ function drawLayer(
   const last = Math.floor((offset + W) / P) + 1;
   for (let t = first; t <= last; t++) {
     for (const it of items) {
-      const x = it.x * s + t * P - offset;
+      const x = snap(it.x * s + t * P) - offset;
       if (x > W + 60 * s || x + it.w * s < -60 * s) continue;
       drawItem(ctx, it, x, y, s, color, light);
     }
@@ -466,15 +475,11 @@ function drawLayer(
   ctx.restore();
 }
 
-function drawCar(ctx: Ctx, x: number, ground: number, s: number, angle: number, glass: string) {
+/** `frame` (0 or 1) alternates the hubcap bar so the wheels read as turning at low resolution. */
+function drawCar(ctx: Ctx, x: number, ground: number, s: number, frame: number, glass: string) {
   const L = 132 * s;
   const r = 13 * s;
   const sill = ground - r - 2 * s;
-
-  ctx.fillStyle = 'rgb(0 0 0 / 0.25)';
-  ctx.beginPath();
-  ctx.ellipse(x + L / 2, ground + 1 * s, L * 0.52, 5 * s, 0, 0, Math.PI * 2);
-  ctx.fill();
 
   ctx.fillStyle = rgb(CAR);
   ctx.beginPath();
@@ -510,40 +515,77 @@ function drawCar(ctx: Ctx, x: number, ground: number, s: number, angle: number, 
     ctx.fill();
     ctx.fillStyle = '#a8afb3';
     ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.45, 0, Math.PI * 2);
+    ctx.arc(cx, cy, r * 0.55, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#1f2225';
-    ctx.lineWidth = 1.6 * s;
-    for (let k = 0; k < 5; k++) {
-      const a = angle + (k * Math.PI * 2) / 5;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + Math.cos(a) * r * 0.45, cy + Math.sin(a) * r * 0.45);
-      ctx.stroke();
-    }
+    ctx.fillStyle = '#1f2225';
+    const k = r * 0.55;
+    const t = r * 0.32;
+    if (frame) ctx.fillRect(cx - k, cy - t / 2, 2 * k, t);
+    else ctx.fillRect(cx - t / 2, cy - k, t, 2 * k);
   }
 }
 
 export function createScene(canvas: HTMLCanvasElement, scenes: Scene[]) {
+  // The canvas holds one pixel per PX×PX block of the screen, and CSS scales it up
+  // by exactly PX with `image-rendering: pixelated`. Drawing code works in CSS px.
   const ctx = canvas.getContext('2d')!;
+  // Silhouettes are drawn here first, then every pixel is made fully opaque or fully
+  // clear, so curves and diagonals come out as hard stair-steps instead of soft blocks.
+  const buf = document.createElement('canvas');
+  const bctx = buf.getContext('2d', { willReadFrequently: true })!;
   let W = 0;
   let H = 0;
+  let PX = 4;
+  let cols = 0;
+  let rows = 0;
   const last = scenes.length - 1;
 
+  const snap = (v: number) => Math.round(v / PX) * PX;
+  /** A rectangle on the pixel grid, never thinner than one pixel. */
+  function block(c: Ctx, x: number, y: number, w: number, h: number) {
+    const x0 = snap(x);
+    const y0 = snap(y);
+    c.fillRect(x0, y0, Math.max(PX, snap(x + w) - x0), Math.max(PX, snap(y + h) - y0));
+  }
+
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = canvas.clientWidth;
-    H = canvas.clientHeight;
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const stage = canvas.parentElement ?? canvas;
+    W = stage.clientWidth;
+    H = stage.clientHeight;
+    PX = clamp(Math.round(H / 220), 3, 5);
+    cols = Math.ceil(W / PX);
+    rows = Math.ceil(H / PX);
+    canvas.width = buf.width = cols;
+    canvas.height = buf.height = rows;
+    // A whole-number scale keeps every pixel the same size; the stage clips the overhang.
+    canvas.style.width = `${cols * PX}px`;
+    canvas.style.height = `${rows * PX}px`;
+    ctx.setTransform(1 / PX, 0, 0, 1 / PX, 0, 0);
+  }
+
+  /** Draw into the silhouette buffer between y0 and y1 (CSS px), harden the edges, copy it over. */
+  function crisp(y0: number, y1: number, paint: (c: Ctx) => void) {
+    const r0 = clamp(Math.floor(y0 / PX), 0, rows);
+    const r1 = clamp(Math.ceil(y1 / PX), 0, rows);
+    if (r1 <= r0) return;
+    bctx.setTransform(1, 0, 0, 1, 0, 0);
+    bctx.clearRect(0, r0, cols, r1 - r0);
+    bctx.setTransform(1 / PX, 0, 0, 1 / PX, 0, 0);
+    paint(bctx);
+    const img = bctx.getImageData(0, r0, cols, r1 - r0);
+    const d = img.data;
+    for (let k = 3; k < d.length; k += 4) d[k] = d[k] < 128 ? 0 : 255;
+    bctx.putImageData(img, 0, r0);
+    ctx.drawImage(buf, 0, r0, cols, r1 - r0, 0, r0 * PX, cols * PX, (r1 - r0) * PX);
   }
 
   /** `p` is the eased route position (0 = first segment); `camX` is the camera in px. */
   function draw(p: number, camX: number) {
     const s = clamp(H / 820, 0.6, 1.25) * (W < 600 ? 0.85 : 1);
-    const horizon = H * HORIZON;
-    const roadTop = H * ROAD_TOP;
+    const CW = cols * PX;
+    const CH = rows * PX;
+    const horizon = snap(H * HORIZON);
+    const roadTop = snap(H * ROAD_TOP);
 
     // Sky and sun follow the time of day across the whole route.
     const t = clamp(p / Math.max(last, 1), 0, 1) * (SKY.length - 1);
@@ -553,35 +595,37 @@ export function createScene(canvas: HTMLCanvasElement, scenes: Scene[]) {
     const bottom = mix(SKY[k].bottom, SKY[k + 1].bottom, f);
     const sun = mix(SKY[k].sun, SKY[k + 1].sun, f);
 
-    const sky = ctx.createLinearGradient(0, 0, 0, horizon);
-    sky.addColorStop(0, rgb(top));
-    sky.addColorStop(1, rgb(bottom));
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, horizon);
+    // The sky in flat bands, like a limited palette.
+    const BANDS = 8;
+    const band = (y: number) => mix(top, bottom, clamp(Math.floor((y / horizon) * BANDS), 0, BANDS - 1) / (BANDS - 1));
+    for (let b = 0; b < BANDS; b++) {
+      ctx.fillStyle = rgb(band((horizon * (b + 0.5)) / BANDS));
+      block(ctx, 0, (horizon * b) / BANDS, CW, horizon / BANDS);
+    }
 
+    // Sun with a stepped glow: flat rings instead of a gradient.
     const day = t / (SKY.length - 1);
-    const sunX = W * 0.8;
-    const sunY = horizon - horizon * (0.12 + 0.5 * Math.sin(Math.PI * clamp(day * 0.9 + 0.05, 0, 1)));
-    const glow = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, 120 * s);
-    glow.addColorStop(0, rgb(sun, 0.55));
-    glow.addColorStop(1, rgb(sun, 0));
-    ctx.fillStyle = glow;
-    ctx.fillRect(sunX - 120 * s, sunY - 120 * s, 240 * s, 240 * s);
-    ctx.fillStyle = rgb(sun);
-    ctx.beginPath();
-    ctx.arc(sunX, sunY, 30 * s, 0, Math.PI * 2);
-    ctx.fill();
+    const sunX = snap(W * 0.8);
+    const sunY = snap(horizon - horizon * (0.12 + 0.5 * Math.sin(Math.PI * clamp(day * 0.9 + 0.05, 0, 1))));
+    const behind = band(sunY);
+    crisp(sunY - 80 * s, sunY + 80 * s, (c) => {
+      for (const [rad, mixK] of [[66, 0.22], [48, 0.5], [30, 1]] as const) {
+        c.fillStyle = rgb(mix(behind, sun, mixK));
+        c.beginPath();
+        c.arc(sunX, sunY, rad * s, 0, Math.PI * 2);
+        c.fill();
+      }
+    });
 
-    // A few slow clouds.
-    ctx.fillStyle = rgb([255, 255, 255], 0.45);
+    // A few slow clouds, as stacked blocks.
+    ctx.fillStyle = rgb([255, 255, 255], 0.5);
     for (let c = 0; c < 4; c++) {
       const span = W + 400 * s;
-      const cx = ((((c * 523 - camX * 0.05) % span) + span) % span) - 200 * s;
-      const cy = horizon * (0.18 + 0.12 * (c % 3));
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, 70 * s, 14 * s, 0, 0, Math.PI * 2);
-      ctx.ellipse(cx + 40 * s, cy - 8 * s, 44 * s, 14 * s, 0, 0, Math.PI * 2);
-      ctx.fill();
+      const cx = snap(((((c * 523 - camX * 0.05) % span) + span) % span) - 200 * s);
+      const cy = snap(horizon * (0.18 + 0.12 * (c % 3)));
+      block(ctx, cx - 16 * s, cy - 20 * s, 72 * s, 12 * s);
+      block(ctx, cx - 70 * s, cy - 8 * s, 156 * s, 14 * s);
+      block(ctx, cx - 44 * s, cy + 6 * s, 104 * s, 6 * s);
     }
 
     // Scenery: the current theme sinks below the horizon, then the next one rises.
@@ -602,31 +646,38 @@ export function createScene(canvas: HTMLCanvasElement, scenes: Scene[]) {
     const midColor = rgb(mix(bottom, MID_BASE, 0.82));
     const light = rgb(mix(bottom, [255, 244, 214], 0.5));
     const water = rgb(mix(mix(top, bottom, 0.55), WATER, 0.35));
-    drawLayer(ctx, th.far, W, horizon, s, camX * 0.12, sink, farColor, light, water);
-    drawLayer(ctx, th.mid, W, horizon, s, camX * 0.45, sink, midColor, light, water);
+    crisp(0, horizon, (c) => drawLayer(c, th.far, CW, horizon, s, snap(camX * 0.12), sink, farColor, light, PX, ctx, water));
+    crisp(0, horizon, (c) => drawLayer(c, th.mid, CW, horizon, s, snap(camX * 0.45), sink, midColor, light, PX, ctx, water));
 
     // Verge, guardrail, road.
     const groundColor = mix(theme(scenes[a]).ground, theme(scenes[b]).ground, smooth(0.3, 0.7, g));
     ctx.fillStyle = rgb(mix(groundColor, bottom, 0.12));
-    ctx.fillRect(0, horizon, W, roadTop - horizon);
+    block(ctx, 0, horizon, CW, roadTop - horizon);
 
     ctx.fillStyle = '#b9c0c4';
-    ctx.fillRect(0, roadTop - 10 * s, W, 4 * s);
+    block(ctx, 0, roadTop - 10 * s, CW, 4 * s);
     const postGap = 60 * s;
-    for (let x = -((camX % postGap) + postGap) % postGap; x < W; x += postGap) ctx.fillRect(x, roadTop - 10 * s, 3 * s, 10 * s);
+    const postPhase = snap(-(((camX % postGap) + postGap) % postGap));
+    for (let x = postPhase; x < W; x += postGap) block(ctx, x, roadTop - 10 * s, 3 * s, 10 * s);
 
     ctx.fillStyle = rgb(ASPHALT);
-    ctx.fillRect(0, roadTop, W, H - roadTop);
+    block(ctx, 0, roadTop, CW, CH - roadTop);
     const roadH = H - roadTop;
     ctx.fillStyle = '#e8e9e3';
-    ctx.fillRect(0, roadTop + 5 * s, W, 3 * s);
+    block(ctx, 0, roadTop + 5 * s, CW, 3 * s);
     const dash = 44 * s;
     const gap = 56 * s;
     const laneY = roadTop + roadH * 0.42;
-    for (let x = -(camX % (dash + gap)); x < W; x += dash + gap) ctx.fillRect(x, laneY, dash, 3 * s);
+    const dashPhase = snap(-(camX % (dash + gap)));
+    for (let x = dashPhase; x < W; x += dash + gap) block(ctx, x, laneY, dash, 3 * s);
 
+    const carX = snap(W * 0.2);
+    const ground = snap(roadTop + roadH * 0.66);
+    ctx.fillStyle = 'rgb(0 0 0 / 0.25)';
+    block(ctx, carX - 2 * s, ground - 2 * s, 136 * s, 5 * s);
     const glass = rgb(mix(bottom, [220, 235, 245], 0.6));
-    drawCar(ctx, W * 0.2, roadTop + roadH * 0.66, s, camX / (13 * s), glass);
+    const frame = Math.floor(camX / (13 * s) / (Math.PI / 2)) & 1;
+    crisp(ground - 72 * s, ground + 2 * s, (c) => drawCar(c, carX, ground, s, frame, glass));
   }
 
   resize();

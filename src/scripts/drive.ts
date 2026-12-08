@@ -23,6 +23,15 @@ export function startDrive() {
   const N = segs.length;
   const scenes = segs.map((s) => s.dataset.scene as Scene);
 
+  // HUD: months on the road at each segment, and the skills picked up at each one.
+  const months = segs.map((s) => Number(s.dataset.months ?? 0));
+  const packs = segs.map((s): string[] => (s.dataset.pack ? JSON.parse(s.dataset.pack) : []));
+  const hudTime = document.querySelector<HTMLElement>('[data-hud-time]');
+  const hudCount = document.querySelector<HTMLElement>('[data-hud-count]');
+  const hudItems = document.querySelector<HTMLElement>('[data-hud-items]');
+  let shownMonth = -1;
+  let shownCount = -1;
+
   let scene: ReturnType<typeof createScene> | null = null;
   let segW = 0;
   let step = 0;
@@ -38,6 +47,33 @@ export function startDrive() {
     section.querySelectorAll<HTMLElement>('.vms-value').forEach((v) => {
       v.textContent = after ? v.dataset.after! : v.dataset.before!;
     });
+  }
+
+  function updateHud(p: number) {
+    const i = Math.min(Math.floor(p), N - 2);
+    const f = p - i;
+    const m = Math.floor(N > 1 ? months[i] + (months[i + 1] - months[i]) * f : months[0]);
+    if (m !== shownMonth && hudTime) {
+      shownMonth = m;
+      hudTime.textContent = `${Math.floor(m / 12)}y ${m % 12}m`;
+    }
+
+    // Same threshold as the message boards: a stop's items go in the bag as its sign arrives.
+    const bag = packs.flatMap((items, j) => (p > j - 0.15 ? items : []));
+    if (bag.length !== shownCount && hudCount && hudItems) {
+      const grew = bag.length > shownCount && shownCount >= 0;
+      const before = shownCount;
+      shownCount = bag.length;
+      hudCount.textContent = String(bag.length);
+      hudItems.replaceChildren(
+        ...bag.slice(-3).map((name, k, last) => {
+          const li = document.createElement('li');
+          li.textContent = name;
+          if (grew && bag.length - last.length + k >= before) li.classList.add('is-new');
+          return li;
+        }),
+      );
+    }
   }
 
   function layout() {
@@ -64,6 +100,7 @@ export function startDrive() {
     scene?.draw(p, camX);
 
     boards.forEach((seg) => setBoard(seg, p > Number(seg.dataset.seg) - 0.15));
+    updateHud(p);
 
     const near = Math.round(p);
     if (near !== current) {

@@ -40,13 +40,13 @@ const { id, label, counters } = Astro.props;
   .vms {
     width: min(520px, calc(100vw - 32px));
     flex: none;
+    filter: var(--px-drop);
   }
 
   .vms-housing {
     padding: 10px;
     background: var(--vms-housing);
-    border-radius: 6px;
-    box-shadow: 0 10px 24px rgb(0 0 0 / 0.25);
+    clip-path: var(--px-notch);
   }
 
   .vms-screen {
@@ -55,10 +55,9 @@ const { id, label, counters } = Astro.props;
     gap: 14px;
     padding: 18px 20px;
     background: #000;
-    border-radius: 2px;
     color: var(--led);
-    font-family: var(--font-led);
-    font-weight: 600;
+    font-family: var(--font-pixel);
+    font-weight: 400;
   }
 
   /* LED dot-matrix texture */
@@ -67,7 +66,9 @@ const { id, label, counters } = Astro.props;
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background-image: radial-gradient(circle, transparent 52%, rgb(0 0 0 / 0.55) 58%);
+    background-image:
+      linear-gradient(90deg, transparent 3px, rgb(0 0 0 / 0.5) 3px),
+      linear-gradient(transparent 3px, rgb(0 0 0 / 0.5) 3px);
     background-size: 4px 4px;
   }
 
@@ -84,7 +85,7 @@ const { id, label, counters } = Astro.props;
   .vms-value {
     font-size: clamp(1.4rem, 1.1rem + 1.4vw, 1.9rem);
     line-height: 1.1;
-    text-shadow: 0 0 8px rgb(255 176 0 / 0.55);
+    text-shadow: 0 0 6px rgb(255 176 0 / 0.5);
   }
 
   :global(.vms.is-after) .vms-value {
