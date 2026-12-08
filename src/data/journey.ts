@@ -58,7 +58,6 @@ export const profile = {
   focus: 'Platform engineering, DevOps, ServiceNow and AI enablement',
   thesis: 'I build the platforms other people’s work runs on.',
   location: 'Atlanta, GA',
-  since: 1994,
   email: 'sierra.amado@gmail.com',
   linkedin: 'https://www.linkedin.com/in/amadosierra',
   github: 'https://github.com/nsierraj',
