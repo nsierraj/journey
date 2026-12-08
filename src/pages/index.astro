@@ -4,7 +4,8 @@ import SiteHeader from '../components/SiteHeader.astro';
 import Sign from '../components/Sign.astro';
 import Vms from '../components/Vms.astro';
 import ContactDialog from '../components/ContactDialog.astro';
-import { profile, route } from '../data/journey';
+import Hud from '../components/Hud.astro';
+import { profile, route, segmentMonths } from '../data/journey';
 import { url } from '../lib/url';
 
 const railLabel = (i: number) => {
@@ -33,7 +34,15 @@ const anchor = (i: number) => {
       <div class="track" id="track">
         {
           route.map((seg, i) => (
-            <div class="seg" style={`--i: ${i}`} data-seg={i} data-scene={seg.scene} data-type={seg.type}>
+            <div
+              class="seg"
+              style={`--i: ${i}`}
+              data-seg={i}
+              data-scene={seg.scene}
+              data-type={seg.type}
+              data-months={segmentMonths[i]}
+              data-pack={seg.type === 'stop' && seg.stop.pack ? JSON.stringify(seg.stop.pack) : undefined}
+            >
               {seg.type === 'title' && (
                 <Sign id="start" as="h1" place={profile.name} org={profile.title} role={profile.focus}>
                   <p class="thesis">{profile.thesis}</p>
@@ -52,6 +61,7 @@ const anchor = (i: number) => {
                   dates={seg.stop.dates}
                   bullets={seg.stop.bullets}
                   links={seg.stop.links}
+                  pack={seg.stop.pack}
                 >
                   {seg.stop.sign === 'construction' && (
                     <p class="cta">
@@ -74,6 +84,7 @@ const anchor = (i: number) => {
           ))
         }
       </div>
+      <Hud />
     </div>
   </main>
 
@@ -106,7 +117,13 @@ const anchor = (i: number) => {
   .journey {
     position: relative;
     min-height: 100svh;
-    background: linear-gradient(#4f7fc6, #c4e1f4 70%, #e9ddb8);
+    /* Banded pixel sky. */
+    background: linear-gradient(
+      #4f7fc6 0 12%, #6292cf 12% 24%, #78a5d8 24% 36%, #90b9e2 36% 48%, #aacdeb 48% 60%, #c4e1f4 60% 72%,
+      #d8dfd6 72% 86%, #e9ddb8 86%
+    );
+    /* Bands stay put behind the stacked signs instead of stretching down the whole page. */
+    background-attachment: fixed;
   }
 
   .stage {
@@ -151,17 +168,24 @@ const anchor = (i: number) => {
   }
 
   .cta button {
-    padding: 9px 16px 7px;
+    padding: 9px 16px 8px;
     border: 0;
-    border-radius: 7px;
     background: var(--work-ink);
     color: var(--work-orange);
     font: inherit;
-    font-weight: 800;
+    font-family: var(--font-pixel);
+    font-weight: 700;
     cursor: pointer;
+    box-shadow: 3px 3px 0 rgb(0 0 0 / 0.3);
+  }
+
+  .cta button:active {
+    translate: 2px 2px;
+    box-shadow: 1px 1px 0 rgb(0 0 0 / 0.3);
   }
 
   .cta a {
+    font-family: var(--font-pixel);
     font-weight: 700;
     text-underline-offset: 3px;
   }
@@ -180,12 +204,14 @@ const anchor = (i: number) => {
     overflow: clip;
   }
 
+  /* Low-resolution canvas scaled up by a whole number (scene.ts sets its size),
+     so every scene pixel is a crisp square. */
   :global(html.drive) #world {
     display: block;
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
+    top: 0;
+    left: 0;
+    image-rendering: pixelated;
   }
 
   :global(html.drive) .track {
@@ -219,8 +245,8 @@ const anchor = (i: number) => {
   }
 
   .posts i {
-    width: 10px;
-    background: linear-gradient(90deg, var(--post-dark), var(--post-light) 45%, var(--post-dark));
+    width: 12px;
+    background: linear-gradient(90deg, var(--post-light) 0 4px, var(--post-dark) 4px 8px, #5d6468 8px);
   }
 
   :global(html.drive) .posts--mast {
@@ -228,7 +254,7 @@ const anchor = (i: number) => {
   }
 
   .posts--mast i {
-    width: 14px;
+    width: 16px;
   }
 
   /* Route rail: one marker per stop, along the bottom of the road. */
@@ -254,26 +280,27 @@ const anchor = (i: number) => {
   .rail a {
     display: block;
     min-width: 44px;
-    padding: 4px 7px 2px;
-    border-radius: 5px;
-    background: rgb(0 0 0 / 0.35);
+    padding: 4px 7px 3px;
+    background: rgb(0 0 0 / 0.4);
     color: var(--sign-white);
-    font-size: 0.8rem;
-    font-weight: 700;
+    font-family: var(--font-pixel);
+    font-size: 1rem;
+    font-weight: 400;
     text-align: center;
     text-decoration: none;
     font-variant-numeric: tabular-nums;
   }
 
   .rail a:hover {
-    background: rgb(0 0 0 / 0.55);
+    background: rgb(0 0 0 / 0.6);
   }
 
   .rail a[aria-current] {
     background: var(--sign-green);
     box-shadow:
-      inset 0 0 0 1.5px var(--sign-green),
-      inset 0 0 0 3px var(--sign-white);
+      inset 0 0 0 2px var(--sign-green),
+      inset 0 0 0 3px var(--sign-white),
+      2px 2px 0 rgb(0 0 0 / 0.35);
   }
 
   @media (max-width: 720px) {

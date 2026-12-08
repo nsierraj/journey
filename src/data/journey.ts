@@ -50,6 +50,8 @@ export interface Stop {
   arrow?: 'up';
   /** Label on the route rail when there's no exit year. Defaults to `place`. */
   short?: string;
+  /** Skills picked up here, collected in the HUD backpack. Use only words already in this stop's bullets. */
+  pack?: string[];
 }
 
 export const profile = {
@@ -80,6 +82,7 @@ export const stops: Stop[] = [
       'Maintained the purchasing and asset-tracking software',
     ],
     scene: 'colonial',
+    pack: ['Computer networks'],
   },
   {
     id: 'bajio',
@@ -94,6 +97,7 @@ export const stops: Stop[] = [
       'Banco del Bajío: helped launch the bank’s Internet banking, in JavaScript, PHP, C and HTML',
     ],
     scene: 'bajio',
+    pack: ['JavaScript', 'PHP', 'C', 'HTML'],
   },
   {
     id: 'north',
@@ -115,6 +119,7 @@ export const stops: Stop[] = [
       'Automated operations workflows in BMC Remedy, my first ITSM platform',
     ],
     scene: 'skyline',
+    pack: ['C++', 'BMC Remedy'],
   },
   {
     id: 'ise',
@@ -130,6 +135,7 @@ export const stops: Stop[] = [
       'Internal Customer Service Award, 2007',
     ],
     scene: 'skyline',
+    pack: ['ITSM', 'CMDB', 'ServiceNow'],
   },
   {
     id: 'directedge',
@@ -144,6 +150,7 @@ export const stops: Stop[] = [
       'Delivered request workflows for new hires, separations, access and member onboarding',
     ],
     scene: 'harbor',
+    pack: ['ITIL', 'Discovery'],
   },
   {
     id: 'lennar-2015',
@@ -158,6 +165,7 @@ export const stops: Stop[] = [
       'Set the platform’s design standards: out of the box first, reusable subflows, decision tables over hardcoded logic',
     ],
     scene: 'coast',
+    pack: ['Reusable subflows', 'Decision tables'],
   },
   {
     id: 'lennar-2016',
@@ -173,6 +181,7 @@ export const stops: Stop[] = [
       'Found 99% of approval requests were approved, then removed the low-risk steps',
     ],
     scene: 'suburb',
+    pack: ['Asset tracking'],
     counters: [{ label: 'ServiceNow team', before: '1 person', after: '14 people' }],
   },
   {
@@ -190,6 +199,7 @@ export const stops: Stop[] = [
       'Delivered the AI platform on AWS (SageMaker, Bedrock, AgentCore) and led the Claude Code rollout across IT',
     ],
     scene: 'atlanta',
+    pack: ['DevOps', 'AWS', 'Azure', 'Backstage', 'GitHub Copilot', 'SageMaker', 'Bedrock', 'AgentCore', 'Claude Code'],
     counters: [
       { label: 'Cloud environment setup', before: '2 weeks', after: 'hours' },
       { label: 'Deployments', before: 'ad hoc', after: '25–50 a week' },
@@ -208,6 +218,7 @@ export const stops: Stop[] = [
     ],
     scene: 'workshop',
     sign: 'recreation',
+    pack: ['Astro'],
   },
   {
     id: 'next',
@@ -257,3 +268,51 @@ export const route: Segment[] = [
     ...(stop.counters ? [{ type: 'vms' as const, stop, scene: stop.scene }] : []),
   ]),
 ];
+
+// ---- Experience clock --------------------------------------------------------
+// The HUD clock counts months on the road since the first stop's start date.
+// A dated stop's segment shows its start month; an undated stop (the move north,
+// the workshop, what's next) shows the end of the most recent dated stop, so the
+// clock runs while you drive away from a job and holds once the dated route ends.
+// Message boards sit between their neighbors.
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function monthOf(text: string): number {
+  const [mon, year] = text.trim().split(/\s+/);
+  const m = MONTHS.indexOf(mon);
+  if (m < 0 || !/^\d{4}$/.test(year ?? '')) throw new Error(`Expected "Mon YYYY", got "${text}"`);
+  return Number(year) * 12 + m;
+}
+
+/** `dates` like "Mar 2022 – Aug 2026" as absolute month numbers. */
+function span(dates: string): [number, number] {
+  const [from, to] = dates.split('–');
+  if (!to) throw new Error(`Expected "Mon YYYY – Mon YYYY", got "${dates}"`);
+  return [monthOf(from), monthOf(to)];
+}
+
+const clockStart = span(stops.find((s) => s.dates)!.dates!)[0];
+
+/** Months on the road at each route segment, for the HUD clock. */
+export const segmentMonths: number[] = (() => {
+  let lastEnd = 0;
+  const anchors = route.map((seg): number | null => {
+    if (seg.type === 'title') return 0;
+    if (seg.type === 'vms') return null;
+    if (!seg.stop.dates) return lastEnd;
+    const [from, to] = span(seg.stop.dates);
+    lastEnd = to - clockStart;
+    return from - clockStart;
+  });
+  return anchors.map((v, i) => {
+    if (v !== null) return v;
+    let l = i - 1;
+    while (anchors[l] === null) l--;
+    let r = i + 1;
+    while (r < anchors.length && anchors[r] === null) r++;
+    const lv = anchors[l]!;
+    const rv = r < anchors.length ? anchors[r]! : lv;
+    return lv + ((rv - lv) * (i - l)) / (r - l);
+  });
+})();

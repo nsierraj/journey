@@ -21,6 +21,20 @@
 
   --font: 'Overpass Variable', system-ui, sans-serif;
   --font-led: 'Overpass Mono', ui-monospace, monospace;
+  /* Pixel face for headings, labels and the HUD; body text stays in Overpass. */
+  --font-pixel: 'Tiny5', var(--font-led);
+
+  /* Hard pixel shadow, and a notched 8-bit corner shared by signs, buttons and dialogs.
+     clip-path also clips an element's own shadow, so a notched element takes its
+     shadow from --px-drop on its parent (filter: drop-shadow). */
+  --px-shadow: 6px 6px 0 rgb(0 0 0 / 0.35);
+  --px-shadow-sm: 3px 3px 0 rgb(0 0 0 / 0.35);
+  --px-drop: drop-shadow(6px 6px 0 rgb(0 0 0 / 0.35));
+  --px-notch: polygon(
+    0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px,
+    100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%,
+    4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)
+  );
 
   --sign-w: min(560px, calc(100vw - 32px));
   --sign-top: 76px;
@@ -85,8 +99,9 @@ a {
   background: var(--sign-white);
   color: var(--sign-green);
   padding: 8px 12px;
-  border-radius: 6px;
+  font-family: var(--font-pixel);
   font-weight: 700;
+  box-shadow: var(--px-shadow-sm);
 }
 .skip:focus {
   top: 12px;

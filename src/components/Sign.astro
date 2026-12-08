@@ -12,11 +12,13 @@ interface Props {
   dates?: string;
   bullets?: string[];
   links?: Link[];
+  /** Skills picked up here; read out to screen readers (the HUD backpack is decorative). */
+  pack?: string[];
   /** The title sign uses an h1; every stop uses an h2. */
   as?: 'h1' | 'h2';
 }
 
-const { id, place, kind = 'guide', exit, arrow, org, role, dates, bullets, links, as: Heading = 'h2' } =
+const { id, place, kind = 'guide', exit, arrow, org, role, dates, bullets, links, pack, as: Heading = 'h2' } =
   Astro.props;
 ---
 
@@ -55,6 +57,7 @@ const { id, place, kind = 'guide', exit, arrow, org, role, dates, bullets, links
         </ul>
       )
     }
+    {pack && pack.length > 0 && <p class="sr-only">Picked up here: {pack.join(', ')}.</p>}
     <slot />
   </div>
 </article>
@@ -65,6 +68,8 @@ const { id, place, kind = 'guide', exit, arrow, org, role, dates, bullets, links
     display: flex;
     flex-direction: column;
     flex: none;
+    /* The face is notched with clip-path, which clips its own shadow, so the shadow lives here. */
+    filter: var(--px-drop);
   }
 
   .sign-tab {
@@ -73,10 +78,12 @@ const { id, place, kind = 'guide', exit, arrow, org, role, dates, bullets, links
     padding: 5px 14px 2px;
     background: var(--sign-green);
     color: var(--sign-white);
+    font-family: var(--font-pixel);
     font-weight: 700;
-    font-size: 1rem;
-    letter-spacing: 0.01em;
-    border-radius: 9px 9px 0 0;
+    /* Pixel fonts blur below ~20px; years need to read cleanly. */
+    font-size: 1.25rem;
+    line-height: 1.1;
+    letter-spacing: 0.02em;
     box-shadow:
       inset 0 0 0 3px var(--sign-green),
       inset 0 0 0 5px var(--sign-white);
@@ -86,13 +93,12 @@ const { id, place, kind = 'guide', exit, arrow, org, role, dates, bullets, links
   .sign-face {
     position: relative;
     padding: 22px 26px 22px;
-    border-radius: 12px;
     background: var(--sign-green);
     color: var(--sign-white);
+    clip-path: var(--px-notch);
     box-shadow:
       inset 0 0 0 5px var(--sign-green),
-      inset 0 0 0 8px var(--sign-white),
-      0 10px 24px rgb(0 0 0 / 0.22);
+      inset 0 0 0 8px var(--sign-white);
   }
 
   .sign--recreation .sign-face,
@@ -100,8 +106,14 @@ const { id, place, kind = 'guide', exit, arrow, org, role, dates, bullets, links
     background: var(--sign-brown);
     box-shadow:
       inset 0 0 0 5px var(--sign-brown),
-      inset 0 0 0 8px var(--sign-white),
-      0 10px 24px rgb(0 0 0 / 0.22);
+      inset 0 0 0 8px var(--sign-white);
+  }
+
+  /* The tab keeps its own 3px border, not the face's 8px one. */
+  .sign--recreation .sign-tab {
+    box-shadow:
+      inset 0 0 0 3px var(--sign-brown),
+      inset 0 0 0 5px var(--sign-white);
   }
 
   .sign--construction .sign-face {
@@ -109,16 +121,16 @@ const { id, place, kind = 'guide', exit, arrow, org, role, dates, bullets, links
     color: var(--work-ink);
     box-shadow:
       inset 0 0 0 5px var(--work-orange),
-      inset 0 0 0 8px var(--work-ink),
-      0 10px 24px rgb(0 0 0 / 0.22);
+      inset 0 0 0 8px var(--work-ink);
   }
 
   .sign-place {
     margin: 0;
+    font-family: var(--font-pixel);
     font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.15rem);
     line-height: 1.08;
-    font-weight: 800;
-    letter-spacing: -0.005em;
+    font-weight: 700;
+    letter-spacing: 0.01em;
   }
 
   .sign-org {
@@ -182,7 +194,8 @@ const { id, place, kind = 'guide', exit, arrow, org, role, dates, bullets, links
   }
 
   .sign-links a {
-    font-weight: 800;
+    font-family: var(--font-pixel);
+    font-weight: 700;
     font-size: 1.15rem;
     text-underline-offset: 3px;
   }

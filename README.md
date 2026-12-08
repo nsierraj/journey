@@ -20,12 +20,16 @@ Everything renders from [`src/data/journey.ts`](src/data/journey.ts): profile, s
 
 - **Add a stop:** add an entry to `stops` and pick an existing `scene` (`colonial`, `bajio`, `desert`, `skyline`, `harbor`, `coast`, `suburb`, `atlanta`, `workshop`, `open`). The drive, the route rail and the résumé all update.
 - **Before → after numbers:** add `counters` to a stop and an LED message board appears right after it.
+- **Backpack:** add `pack` to a stop to list the skills picked up there. They collect in the HUD as you drive past, and screen readers hear them on the sign. Use only words already in that stop's bullets.
+- **Clock:** the HUD's "On the road" clock comes from each stop's `dates` (`Mon YYYY – Mon YYYY`), counted from the first stop. It holds after the last dated stop.
 - **Sign colors mean something:** green (`guide`) for career stops, brown (`recreation`) for side projects, orange (`construction`) for what's next.
 
 ## How it works
 
 - `src/scripts/drive.ts` maps vertical scroll to the camera position, pauses at each sign, flips the message boards and drives the route rail.
-- `src/scripts/scene.ts` draws the sky, the scenery themes, the road and the car on a canvas behind the signs.
+- `src/scripts/scene.ts` draws the sky, the scenery themes, the road and the car as pixel art: a low-resolution canvas scaled up by a whole number with `image-rendering: pixelated`, with silhouette edges hardened so curves come out as stair-steps.
+- `src/components/Hud.astro` is the heads-up display on the road (experience clock and backpack), updated by `drive.ts`.
+- Headings and labels use the Tiny5 pixel font. It blurs below about 20px, so keep numbers at that size or larger; body text stays in Overpass.
 - With `prefers-reduced-motion` or without JavaScript, the signs stack on one page with no scroll animation.
 - The site is served under the `/journey` base path, so internal links go through `url()` in `src/lib/url.ts`.
 
