@@ -85,6 +85,16 @@ const side: Record<PinId, 'left' | 'right'> = { leon: 'left', nyc: 'right', miam
 
 <section class="map" id={id} aria-labelledby={`${id}-title`}>
   <div class="map-inner">
+    <div class="map-card">
+      <h2 id={`${id}-title`}>The road so far</h2>
+      <p>{profile.thesis}</p>
+      <p class="map-links">
+        <button type="button" data-contact-open>Contact</button>
+        <a href={url('resume/')} data-resume-open>Résumé</a>
+        <a href={profile.linkedin}>LinkedIn</a>
+        <a href={profile.github}>GitHub</a>
+      </p>
+    </div>
     <div class="map-art">
       <svg viewBox={`0 0 ${cols} ${rows}`} shape-rendering="crispEdges" aria-hidden="true">
         <rect width={cols} height={rows} class="map-sea" />
@@ -139,16 +149,6 @@ const side: Record<PinId, 'left' | 'right'> = { leon: 'left', nyc: 'right', miam
       </ol>
     </div>
 
-    <div class="map-card">
-      <h2 id={`${id}-title`}>The road so far</h2>
-      <p>{profile.thesis}</p>
-      <p class="map-links">
-        <button type="button" data-contact-open>Contact</button>
-        <a href={url('resume/')} data-resume-open>Résumé</a>
-        <a href={profile.linkedin}>LinkedIn</a>
-        <a href={profile.github}>GitHub</a>
-      </p>
-    </div>
   </div>
 </section>
 
@@ -238,6 +238,11 @@ const side: Record<PinId, 'left' | 'right'> = { leon: 'left', nyc: 'right', miam
 
   .map-next-line .map-year {
     color: var(--work-orange);
+  }
+
+  /* First in the markup so its h2 heads the city h3s; shown after the map when stacked. */
+  .map-card {
+    order: 1;
   }
 
   .map-card h2 {

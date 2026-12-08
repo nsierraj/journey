@@ -82,7 +82,7 @@
 
   /* An aside on the clock, shown only while its stop is on screen (drive.ts). */
   .hud-note {
-    max-width: 34ch;
+    max-width: 38ch;
     font-size: 0.78rem;
     line-height: 1.15;
     letter-spacing: 0.03em;
@@ -172,6 +172,11 @@
     :global(html.at-map) .hud {
       display: none;
     }
+
+    /* Room for the clock note: numbers and the bag icon only. */
+    .hud-label {
+      display: none;
+    }
   }
 
   /* Narrower windows: no room for the chips on one row. */
@@ -207,7 +212,7 @@
     }
 
     .hud-note {
-      max-width: calc(100vw - 210px);
+      max-width: calc(100vw - 150px);
       font-size: 0.7rem;
     }
   }

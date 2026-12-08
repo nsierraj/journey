@@ -39,6 +39,13 @@ const src = url('resume/');
     if (e.target === dialog) dialog.close();
   });
 
+  // Focus inside the résumé keeps Esc from reaching the dialog, so pass it up.
+  frame?.addEventListener('load', () =>
+    frame.contentWindow?.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') dialog?.close();
+    }),
+  );
+
   dialog?.querySelector('[data-resume-print]')?.addEventListener('click', () => frame?.contentWindow?.print());
 </script>
 
