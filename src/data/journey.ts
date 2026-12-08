@@ -52,6 +52,34 @@ export interface Stop {
   short?: string;
   /** Skills picked up here, collected in the HUD backpack. Use only words already in this stop's bullets. */
   pack?: string[];
+  /** One line of story under the bullets. Restates facts already on the sign; never adds new ones. */
+  aside?: string;
+  /** A short aside shown next to the HUD clock while this stop is on screen. Keep it under ~36 characters. */
+  clockNote?: string;
+  /** The city pin this stop sits on in the closing route map. */
+  pin?: PinId;
+  /** A few words for the route map, drawn from this stop's bullets or counters. */
+  takeaway?: string;
+}
+
+/** City pins for the closing route map. Stops too close to tell apart on the map share a pin. */
+export const pins = {
+  leon: { label: 'León and Silao', lon: -101.6, lat: 21.1 },
+  nyc: { label: 'New York and Jersey City', lon: -74.0, lat: 40.7 },
+  miami: { label: 'Miami', lon: -80.2, lat: 25.8 },
+  atlanta: { label: 'Atlanta', lon: -84.4, lat: 33.75 },
+} as const;
+export type PinId = keyof typeof pins;
+
+/** A side project, shown as its own roadside sign after the workshop. Facts come from the project's repo. */
+export interface Project {
+  id: string;
+  name: string;
+  /** When it started, e.g. "Nov 2026" or "Since Aug 2026". */
+  date: string;
+  blurb: string;
+  tech: string[];
+  links: Link[];
 }
 
 export const profile = {
@@ -83,6 +111,10 @@ export const stops: Stop[] = [
     ],
     scene: 'colonial',
     pack: ['Computer networks'],
+    aside: 'Televisa’s first computer network? I installed it.',
+    pin: 'leon',
+    takeaway: 'Televisa’s first network',
+    clockNote: 'Starts in college, not at payday.',
   },
   {
     id: 'bajio',
@@ -98,6 +130,9 @@ export const stops: Stop[] = [
     ],
     scene: 'bajio',
     pack: ['JavaScript', 'PHP', 'C', 'HTML'],
+    aside: 'A help desk, then a bank login: platforms other people’s work ran on.',
+    pin: 'leon',
+    takeaway: 'Helped launch Internet banking',
   },
   {
     id: 'north',
@@ -106,6 +141,7 @@ export const stops: Stop[] = [
     scene: 'desert',
     arrow: 'up',
     short: 'North',
+    clockNote: 'Out in May, in in May. No gap.',
   },
   {
     id: 'nbcu',
@@ -120,6 +156,9 @@ export const stops: Stop[] = [
     ],
     scene: 'skyline',
     pack: ['C++', 'BMC Remedy'],
+    aside: 'First ITSM platform. Not the last.',
+    pin: 'nyc',
+    takeaway: 'First ITSM platform: BMC Remedy',
   },
   {
     id: 'ise',
@@ -136,6 +175,9 @@ export const stops: Stop[] = [
     ],
     scene: 'skyline',
     pack: ['ITSM', 'CMDB', 'ServiceNow'],
+    aside: 'Remedy in, ServiceNow from 2009. Same lane, new car.',
+    pin: 'nyc',
+    takeaway: 'Internal Customer Service Award',
   },
   {
     id: 'directedge',
@@ -151,6 +193,9 @@ export const stops: Stop[] = [
     ],
     scene: 'harbor',
     pack: ['ITIL', 'Discovery'],
+    aside: 'Another CMDB, this time with Discovery doing the walking.',
+    pin: 'nyc',
+    takeaway: 'A CMDB built with Discovery',
   },
   {
     id: 'lennar-2015',
@@ -166,6 +211,9 @@ export const stops: Stop[] = [
     ],
     scene: 'coast',
     pack: ['Reusable subflows', 'Decision tables'],
+    aside: 'Joined the day the contract was signed. A team of one.',
+    pin: 'miami',
+    takeaway: '~200 ITIL users moved over',
   },
   {
     id: 'lennar-2016',
@@ -182,6 +230,9 @@ export const stops: Stop[] = [
     ],
     scene: 'suburb',
     pack: ['Asset tracking'],
+    aside: 'One person became fourteen.',
+    pin: 'miami',
+    takeaway: 'ServiceNow team: 1 → 14',
     counters: [{ label: 'ServiceNow team', before: '1 person', after: '14 people' }],
   },
   {
@@ -200,6 +251,9 @@ export const stops: Stop[] = [
     ],
     scene: 'atlanta',
     pack: ['DevOps', 'AWS', 'Azure', 'Backstage', 'GitHub Copilot', 'SageMaker', 'Bedrock', 'AgentCore', 'Claude Code'],
+    aside: 'The platform turned into the road other teams build on.',
+    pin: 'atlanta',
+    takeaway: 'DevOps for ~500 developers',
     counters: [
       { label: 'Cloud environment setup', before: '2 weeks', after: 'hours' },
       { label: 'Deployments', before: 'ad hoc', after: '25–50 a week' },
@@ -210,14 +264,10 @@ export const stops: Stop[] = [
     id: 'workshop',
     place: 'Workshop',
     role: 'Things I build and write on my own time',
-    links: [
-      { label: 'Blog', href: 'https://nsierraj.github.io', note: 'Notes on platforms, ITSM and AI at work' },
-      { label: 'Project Hop', href: 'https://nsierraj.github.io/project-hop/', note: 'A browser game' },
-      { label: '1024', href: 'https://nsierraj.github.io/1024-game/', note: 'A sliding-tile puzzle' },
-      { label: 'This site', href: 'https://github.com/nsierraj/journey', note: 'Built with Astro' },
-    ],
+    links: [{ label: 'GitHub', href: 'https://github.com/nsierraj', note: 'Code for everything down this road' }],
     scene: 'workshop',
     sign: 'recreation',
+    clockNote: 'Nights and weekends. Off the clock.',
     pack: ['Astro'],
   },
   {
@@ -231,6 +281,49 @@ export const stops: Stop[] = [
     ],
     scene: 'open',
     sign: 'construction',
+    clockNote: 'Clock paused. Your move.',
+  },
+];
+
+/** Newest first, in driving order after the workshop sign. */
+export const projects: Project[] = [
+  {
+    id: 'journey',
+    name: 'This site',
+    date: 'Dec 2026',
+    blurb: 'A scroll-driven drive along my career route, from León to Atlanta.',
+    tech: ['Astro', 'TypeScript', 'Canvas'],
+    links: [{ label: 'Code', href: 'https://github.com/nsierraj/journey' }],
+  },
+  {
+    id: 'project-hop',
+    name: 'Project Hop',
+    date: 'Nov 2026',
+    blurb: 'A road-and-river crossing game for the browser. Works offline, with no accounts and no tracking.',
+    tech: ['TypeScript', 'Vite', 'PWA'],
+    links: [
+      { label: 'Play', href: 'https://nsierraj.github.io/project-hop/' },
+      { label: 'Code', href: 'https://github.com/nsierraj/project-hop' },
+    ],
+  },
+  {
+    id: '1024',
+    name: '1024',
+    date: 'Oct 2026',
+    blurb: 'A sliding-tile puzzle, built spec first to WCAG 2.2 AA. Works offline, with no tracking.',
+    tech: ['JavaScript', 'HTML', 'CSS'],
+    links: [
+      { label: 'Play', href: 'https://nsierraj.github.io/1024-game/' },
+      { label: 'Code', href: 'https://github.com/nsierraj/1024-game' },
+    ],
+  },
+  {
+    id: 'blog',
+    name: 'Blog',
+    date: 'Since Aug 2026',
+    blurb: 'Notes on platforms, ITSM and AI at work.',
+    tech: ['Jekyll', 'GitHub Pages'],
+    links: [{ label: 'Read', href: 'https://nsierraj.github.io' }],
   },
 ];
 
@@ -255,18 +348,24 @@ export const skills: { area: string; items: string }[] = [
   { area: 'Languages', items: 'English (fluent), Spanish (native)' },
 ];
 
-/** The scroll route: one segment per stop, plus a message board after any stop with counters. */
+/** The scroll route: one segment per stop, a message board after any stop with counters,
+ *  and a sign per side project after the workshop. */
 export type Segment =
   | { type: 'title'; scene: Scene }
   | { type: 'stop'; stop: Stop; scene: Scene }
-  | { type: 'vms'; stop: Stop; scene: Scene };
+  | { type: 'vms'; stop: Stop; scene: Scene }
+  | { type: 'project'; project: Project; scene: Scene }
+  | { type: 'map'; scene: Scene };
 
 export const route: Segment[] = [
   { type: 'title', scene: 'colonial' },
   ...stops.flatMap((stop): Segment[] => [
     { type: 'stop', stop, scene: stop.scene },
     ...(stop.counters ? [{ type: 'vms' as const, stop, scene: stop.scene }] : []),
+    ...(stop.id === 'workshop' ? projects.map((project) => ({ type: 'project' as const, project, scene: stop.scene })) : []),
   ]),
+  // The closing map covers the road, which keeps running underneath.
+  { type: 'map', scene: 'open' },
 ];
 
 // ---- Experience clock --------------------------------------------------------
@@ -274,7 +373,7 @@ export const route: Segment[] = [
 // A dated stop's segment shows its start month; an undated stop (the move north,
 // the workshop, what's next) shows the end of the most recent dated stop, so the
 // clock runs while you drive away from a job and holds once the dated route ends.
-// Message boards sit between their neighbors.
+// Message boards and project signs sit between their neighbors.
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -299,7 +398,7 @@ export const segmentMonths: number[] = (() => {
   let lastEnd = 0;
   const anchors = route.map((seg): number | null => {
     if (seg.type === 'title') return 0;
-    if (seg.type === 'vms') return null;
+    if (seg.type !== 'stop') return null;
     if (!seg.stop.dates) return lastEnd;
     const [from, to] = span(seg.stop.dates);
     lastEnd = to - clockStart;

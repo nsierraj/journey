@@ -4,6 +4,8 @@ import SiteHeader from '../components/SiteHeader.astro';
 import Sign from '../components/Sign.astro';
 import Vms from '../components/Vms.astro';
 import ContactDialog from '../components/ContactDialog.astro';
+import ResumeDialog from '../components/ResumeDialog.astro';
+import RouteMap from '../components/RouteMap.astro';
 import Hud from '../components/Hud.astro';
 import { profile, route, segmentMonths } from '../data/journey';
 import { url } from '../lib/url';
@@ -11,12 +13,17 @@ import { url } from '../lib/url';
 const railLabel = (i: number) => {
   const seg = route[i];
   if (seg.type === 'title') return 'Start';
+  if (seg.type === 'map') return 'Map';
   if (seg.type !== 'stop') return '';
   return seg.stop.exit ?? seg.stop.short ?? seg.stop.place;
 };
 const anchor = (i: number) => {
   const seg = route[i];
-  return seg.type === 'title' ? 'start' : seg.type === 'vms' ? `${seg.stop.id}-board` : seg.stop.id;
+  if (seg.type === 'title') return 'start';
+  if (seg.type === 'vms') return `${seg.stop.id}-board`;
+  if (seg.type === 'project') return `project-${seg.project.id}`;
+  if (seg.type === 'map') return 'route-map';
+  return seg.stop.id;
 };
 ---
 
@@ -35,13 +42,14 @@ const anchor = (i: number) => {
         {
           route.map((seg, i) => (
             <div
-              class="seg"
+              class:list={['seg', { 'seg--map': seg.type === 'map' }]}
               style={`--i: ${i}`}
               data-seg={i}
               data-scene={seg.scene}
               data-type={seg.type}
               data-months={segmentMonths[i]}
               data-pack={seg.type === 'stop' && seg.stop.pack ? JSON.stringify(seg.stop.pack) : undefined}
+              data-note={seg.type === 'stop' ? seg.stop.clockNote : undefined}
             >
               {seg.type === 'title' && (
                 <Sign id="start" as="h1" place={profile.name} org={profile.title} role={profile.focus}>
@@ -62,24 +70,47 @@ const anchor = (i: number) => {
                   bullets={seg.stop.bullets}
                   links={seg.stop.links}
                   pack={seg.stop.pack}
+                  aside={seg.stop.aside}
+                  clockNote={seg.stop.clockNote}
                 >
                   {seg.stop.sign === 'construction' && (
                     <p class="cta">
                       <button type="button" data-contact-open>
                         Get in touch
                       </button>
-                      <a href={url('resume/')}>Read the résumé</a>
+                      <a href={url('resume/')} data-resume-open>
+                        Read the résumé
+                      </a>
                     </p>
                   )}
                 </Sign>
               )}
+              {seg.type === 'project' && (
+                <Sign
+                  id={anchor(i)}
+                  as="h3"
+                  kind="recreation"
+                  compact
+                  place={seg.project.name}
+                  dates={seg.project.date}
+                  role={seg.project.blurb}
+                  tech={seg.project.tech}
+                  links={seg.project.links}
+                />
+              )}
+              {seg.type === 'map' && <RouteMap id={anchor(i)} />}
               {seg.type === 'vms' && seg.stop.counters && (
                 <Vms id={anchor(i)} label={`${seg.stop.org}, ${seg.stop.role}: before and after`} counters={seg.stop.counters} />
               )}
-              <div class:list={['posts', { 'posts--mast': seg.type === 'vms' }]} aria-hidden="true">
-                <i />
-                {seg.type !== 'vms' && <i />}
-              </div>
+              {seg.type !== 'map' && (
+                <div
+                  class:list={['posts', { 'posts--mast': seg.type === 'vms', 'posts--compact': seg.type === 'project' }]}
+                  aria-hidden="true"
+                >
+                  <i />
+                  {seg.type !== 'vms' && <i />}
+                </div>
+              )}
             </div>
           ))
         }
@@ -92,7 +123,7 @@ const anchor = (i: number) => {
     <ol>
       {
         route.map((seg, i) =>
-          seg.type === 'vms' ? null : (
+          seg.type === 'vms' || seg.type === 'project' ? null : (
             <li>
               <a href={`#${anchor(i)}`} data-rail={i}>
                 {railLabel(i)}
@@ -105,6 +136,7 @@ const anchor = (i: number) => {
   </nav>
 
   <ContactDialog />
+  <ResumeDialog />
 </Base>
 
 <script>
@@ -232,6 +264,20 @@ const anchor = (i: number) => {
     margin: 0;
   }
 
+  /* The closing map covers the whole stage, sea to the edges, and slides in over the road. */
+  :global(html.drive) .seg--map {
+    top: 0;
+    bottom: 0;
+    justify-content: center;
+    padding: 64px 0 52px;
+    background: #1d2b4f;
+  }
+
+  :global(html.drive) .seg--map .map {
+    width: min(1100px, calc(100vw - 32px), calc((100svh - 156px) * 1.6 + 40px));
+    box-shadow: none;
+  }
+
   :global(html.drive) .hint {
     display: block;
   }
@@ -247,6 +293,14 @@ const anchor = (i: number) => {
   .posts i {
     width: 12px;
     background: linear-gradient(90deg, var(--post-light) 0 4px, var(--post-dark) 4px 8px, #5d6468 8px);
+  }
+
+  /* Percentage padding is measured against the segment, not the sign, so the narrower
+     project signs center their two posts with a fixed gap instead. */
+  :global(html.drive) .posts--compact {
+    justify-content: center;
+    gap: 40px;
+    padding: 0;
   }
 
   :global(html.drive) .posts--mast {

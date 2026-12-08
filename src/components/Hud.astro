@@ -4,11 +4,14 @@
 // Decorative: each sign carries its own "Picked up here" line for screen readers.
 ---
 
+<p class="hud-toast" data-hud-toast aria-hidden="true" hidden></p>
+
 <div class="hud" aria-hidden="true">
   <div class="hud-box hud-clock">
     <span class="hud-label">On the road</span>
     <span class="hud-time" data-hud-time>0y 0m</span>
   </div>
+  <div class="hud-box hud-note" data-hud-note hidden></div>
   <div class="hud-box hud-pack">
     <svg class="hud-bag" viewBox="0 0 12 12" shape-rendering="crispEdges">
       <path d="M4 1h4v1H4zM3 2h1v2H3zM8 2h1v2H8z" fill="#3b2617" />
@@ -77,6 +80,22 @@
     text-align: right;
   }
 
+  /* An aside on the clock, shown only while its stop is on screen (drive.ts). */
+  .hud-note {
+    max-width: 38ch;
+    font-size: 0.78rem;
+    line-height: 1.15;
+    letter-spacing: 0.03em;
+    color: var(--sign-white);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hud-note[hidden] {
+    display: none;
+  }
+
   .hud-bag {
     width: 22px;
     height: 22px;
@@ -102,8 +121,36 @@
     box-shadow: 2px 2px 0 rgb(0 0 0 / 0.4);
   }
 
-  .hud-items :global(li.is-new) {
+  /* What just went in the bag: on the verge above the car, between the horizon (70%)
+     and the road (76%, see scene.ts). Shown by drive.ts while a stop with skills is near. */
+  .hud-toast {
+    display: none;
+  }
+
+  :global(html.drive) .hud-toast {
+    position: absolute;
+    /* Lined up over the car (drawn at 20% of the width in scene.ts). */
+    left: max(16px, 20%);
+    bottom: calc(24% + 8px);
+    z-index: 5;
+    display: block;
+    max-width: min(640px, calc(80% - 16px));
+    margin: 0;
+    padding: 4px 8px 3px;
+    background: var(--sign-white);
+    color: var(--sign-green);
+    font-family: var(--font-pixel);
+    font-size: 0.9rem;
+    line-height: 1.15;
+    box-shadow:
+      inset 0 0 0 2px var(--sign-green),
+      var(--px-shadow-sm);
+    pointer-events: none;
     animation: pickup 480ms steps(4, end);
+  }
+
+  :global(html.drive) .hud-toast[hidden] {
+    display: none;
   }
 
   @keyframes pickup {
@@ -117,6 +164,18 @@
     }
     100% {
       translate: 0 0;
+    }
+  }
+
+  /* On narrow screens the closing map lists its stops under the art, where the HUD would sit. */
+  @media (max-width: 759px) {
+    :global(html.at-map) .hud {
+      display: none;
+    }
+
+    /* Room for the clock note: numbers and the bag icon only. */
+    .hud-label {
+      display: none;
     }
   }
 
@@ -146,6 +205,15 @@
 
     .hud-time {
       min-width: 0;
+    }
+
+    :global(html.drive) .hud-toast {
+      font-size: 0.78rem;
+    }
+
+    .hud-note {
+      max-width: calc(100vw - 150px);
+      font-size: 0.7rem;
     }
   }
 </style>

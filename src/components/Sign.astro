@@ -14,15 +14,39 @@ interface Props {
   links?: Link[];
   /** Skills picked up here; read out to screen readers (the HUD backpack is decorative). */
   pack?: string[];
-  /** The title sign uses an h1; every stop uses an h2. */
-  as?: 'h1' | 'h2';
+  /** One italic line of story under the bullets. */
+  aside?: string;
+  /** The HUD clock's aside for this stop; the HUD is decorative, so it's read out here. */
+  clockNote?: string;
+  /** Tech chips, for side projects. */
+  tech?: string[];
+  /** A smaller sign for side projects, with links in a row. */
+  compact?: boolean;
+  /** The title sign uses an h1; every stop uses an h2; side projects under the workshop use an h3. */
+  as?: 'h1' | 'h2' | 'h3';
 }
 
-const { id, place, kind = 'guide', exit, arrow, org, role, dates, bullets, links, pack, as: Heading = 'h2' } =
-  Astro.props;
+const {
+  id,
+  place,
+  kind = 'guide',
+  exit,
+  arrow,
+  org,
+  role,
+  dates,
+  bullets,
+  links,
+  pack,
+  aside,
+  clockNote,
+  tech,
+  compact = false,
+  as: Heading = 'h2',
+} = Astro.props;
 ---
 
-<article class:list={['sign', `sign--${kind}`]} id={id} aria-labelledby={`${id}-name`}>
+<article class:list={['sign', `sign--${kind}`, { 'sign--compact': compact }]} id={id} aria-labelledby={`${id}-name`}>
   {exit && <p class="sign-tab">Exit {exit}</p>}
   <div class="sign-face">
     <Heading class="sign-place" id={`${id}-name`}>{place}</Heading>
@@ -46,6 +70,15 @@ const { id, place, kind = 'guide', exit, arrow, org, role, dates, bullets, links
       )
     }
     {
+      tech && (
+        <ul class="sign-tech" aria-label="Built with">
+          {tech.map((t) => (
+            <li>{t}</li>
+          ))}
+        </ul>
+      )
+    }
+    {
       links && (
         <ul class="sign-links">
           {links.map((l) => (
@@ -57,7 +90,9 @@ const { id, place, kind = 'guide', exit, arrow, org, role, dates, bullets, links
         </ul>
       )
     }
+    {aside && <p class="sign-aside">{aside}</p>}
     {pack && pack.length > 0 && <p class="sr-only">Picked up here: {pack.join(', ')}.</p>}
+    {clockNote && <p class="sr-only">On the clock: {clockNote}</p>}
     <slot />
   </div>
 </article>
@@ -188,6 +223,50 @@ const { id, place, kind = 'guide', exit, arrow, org, role, dates, bullets, links
     background: currentColor;
   }
 
+  .sign-tech {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .sign-tech li {
+    padding: 3px 7px 2px;
+    background: var(--sign-white);
+    color: var(--sign-brown);
+    font-family: var(--font-pixel);
+    font-size: 0.85rem;
+    line-height: 1.1;
+  }
+
+  .sign--compact {
+    width: min(440px, calc(100vw - 32px));
+  }
+
+  .sign--compact .sign-place {
+    font-size: clamp(1.4rem, 1.1rem + 1.2vw, 1.8rem);
+  }
+
+  .sign--compact .sign-role {
+    margin-top: 8px;
+  }
+
+  .sign--compact .sign-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+  }
+
+  .sign-aside {
+    margin: 12px 0 0;
+    font-size: 0.95rem;
+    font-style: italic;
+    line-height: 1.35;
+    opacity: 0.88;
+  }
+
   .sign-links {
     display: grid;
     gap: 10px;
@@ -233,6 +312,47 @@ const { id, place, kind = 'guide', exit, arrow, org, role, dates, bullets, links
 
     .sign-list li + li {
       margin-top: 4px;
+    }
+
+    .sign-tech {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .sign-tech li {
+    padding: 3px 7px 2px;
+    background: var(--sign-white);
+    color: var(--sign-brown);
+    font-family: var(--font-pixel);
+    font-size: 0.85rem;
+    line-height: 1.1;
+  }
+
+  .sign--compact {
+    width: min(440px, calc(100vw - 32px));
+  }
+
+  .sign--compact .sign-place {
+    font-size: clamp(1.4rem, 1.1rem + 1.2vw, 1.8rem);
+  }
+
+  .sign--compact .sign-role {
+    margin-top: 8px;
+  }
+
+  .sign--compact .sign-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+  }
+
+  .sign-aside {
+      margin-top: 8px;
+      font-size: 0.88rem;
     }
   }
 </style>
