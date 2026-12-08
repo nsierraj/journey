@@ -56,7 +56,20 @@ export interface Stop {
   aside?: string;
   /** A short aside shown next to the HUD clock while this stop is on screen. Keep it under ~36 characters. */
   clockNote?: string;
+  /** The city pin this stop sits on in the closing route map. */
+  pin?: PinId;
+  /** A few words for the route map, drawn from this stop's bullets or counters. */
+  takeaway?: string;
 }
+
+/** City pins for the closing route map. Stops too close to tell apart on the map share a pin. */
+export const pins = {
+  leon: { label: 'León and Silao', lon: -101.6, lat: 21.1 },
+  nyc: { label: 'New York and Jersey City', lon: -74.0, lat: 40.7 },
+  miami: { label: 'Miami', lon: -80.2, lat: 25.8 },
+  atlanta: { label: 'Atlanta', lon: -84.4, lat: 33.75 },
+} as const;
+export type PinId = keyof typeof pins;
 
 /** A side project, shown as its own roadside sign after the workshop. Facts come from the project's repo. */
 export interface Project {
@@ -99,6 +112,8 @@ export const stops: Stop[] = [
     scene: 'colonial',
     pack: ['Computer networks'],
     aside: 'Televisa’s first computer network? I installed it.',
+    pin: 'leon',
+    takeaway: 'Televisa’s first network',
     clockNote: 'Starts in college, not at payday.',
   },
   {
@@ -116,6 +131,8 @@ export const stops: Stop[] = [
     scene: 'bajio',
     pack: ['JavaScript', 'PHP', 'C', 'HTML'],
     aside: 'A help desk, then a bank login: platforms other people’s work ran on.',
+    pin: 'leon',
+    takeaway: 'Helped launch Internet banking',
   },
   {
     id: 'north',
@@ -140,6 +157,8 @@ export const stops: Stop[] = [
     scene: 'skyline',
     pack: ['C++', 'BMC Remedy'],
     aside: 'First ITSM platform. Not the last.',
+    pin: 'nyc',
+    takeaway: 'First ITSM platform: BMC Remedy',
   },
   {
     id: 'ise',
@@ -157,6 +176,8 @@ export const stops: Stop[] = [
     scene: 'skyline',
     pack: ['ITSM', 'CMDB', 'ServiceNow'],
     aside: 'Remedy in, ServiceNow from 2009. Same lane, new car.',
+    pin: 'nyc',
+    takeaway: 'Internal Customer Service Award',
   },
   {
     id: 'directedge',
@@ -173,6 +194,8 @@ export const stops: Stop[] = [
     scene: 'harbor',
     pack: ['ITIL', 'Discovery'],
     aside: 'Another CMDB, this time with Discovery doing the walking.',
+    pin: 'nyc',
+    takeaway: 'A CMDB built with Discovery',
   },
   {
     id: 'lennar-2015',
@@ -189,6 +212,8 @@ export const stops: Stop[] = [
     scene: 'coast',
     pack: ['Reusable subflows', 'Decision tables'],
     aside: 'Joined the day the contract was signed. A team of one.',
+    pin: 'miami',
+    takeaway: '~200 ITIL users moved over',
   },
   {
     id: 'lennar-2016',
@@ -206,6 +231,8 @@ export const stops: Stop[] = [
     scene: 'suburb',
     pack: ['Asset tracking'],
     aside: 'One person became fourteen.',
+    pin: 'miami',
+    takeaway: 'ServiceNow team: 1 → 14',
     counters: [{ label: 'ServiceNow team', before: '1 person', after: '14 people' }],
   },
   {
@@ -225,6 +252,8 @@ export const stops: Stop[] = [
     scene: 'atlanta',
     pack: ['DevOps', 'AWS', 'Azure', 'Backstage', 'GitHub Copilot', 'SageMaker', 'Bedrock', 'AgentCore', 'Claude Code'],
     aside: 'The platform turned into the road other teams build on.',
+    pin: 'atlanta',
+    takeaway: 'DevOps for ~500 developers',
     counters: [
       { label: 'Cloud environment setup', before: '2 weeks', after: 'hours' },
       { label: 'Deployments', before: 'ad hoc', after: '25–50 a week' },
@@ -325,7 +354,8 @@ export type Segment =
   | { type: 'title'; scene: Scene }
   | { type: 'stop'; stop: Stop; scene: Scene }
   | { type: 'vms'; stop: Stop; scene: Scene }
-  | { type: 'project'; project: Project; scene: Scene };
+  | { type: 'project'; project: Project; scene: Scene }
+  | { type: 'map'; scene: Scene };
 
 export const route: Segment[] = [
   { type: 'title', scene: 'colonial' },
@@ -334,6 +364,8 @@ export const route: Segment[] = [
     ...(stop.counters ? [{ type: 'vms' as const, stop, scene: stop.scene }] : []),
     ...(stop.id === 'workshop' ? projects.map((project) => ({ type: 'project' as const, project, scene: stop.scene })) : []),
   ]),
+  // The closing map covers the road, which keeps running underneath.
+  { type: 'map', scene: 'open' },
 ];
 
 // ---- Experience clock --------------------------------------------------------
@@ -366,7 +398,7 @@ export const segmentMonths: number[] = (() => {
   let lastEnd = 0;
   const anchors = route.map((seg): number | null => {
     if (seg.type === 'title') return 0;
-    if (seg.type === 'vms' || seg.type === 'project') return null;
+    if (seg.type !== 'stop') return null;
     if (!seg.stop.dates) return lastEnd;
     const [from, to] = span(seg.stop.dates);
     lastEnd = to - clockStart;

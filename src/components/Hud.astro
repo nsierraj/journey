@@ -167,6 +167,13 @@
     }
   }
 
+  /* On narrow screens the closing map lists its stops under the art, where the HUD would sit. */
+  @media (max-width: 759px) {
+    :global(html.at-map) .hud {
+      display: none;
+    }
+  }
+
   /* Narrower windows: no room for the chips on one row. */
   @media (max-width: 900px) {
     .hud-items {

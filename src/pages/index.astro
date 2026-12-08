@@ -5,6 +5,7 @@ import Sign from '../components/Sign.astro';
 import Vms from '../components/Vms.astro';
 import ContactDialog from '../components/ContactDialog.astro';
 import ResumeDialog from '../components/ResumeDialog.astro';
+import RouteMap from '../components/RouteMap.astro';
 import Hud from '../components/Hud.astro';
 import { profile, route, segmentMonths } from '../data/journey';
 import { url } from '../lib/url';
@@ -12,6 +13,7 @@ import { url } from '../lib/url';
 const railLabel = (i: number) => {
   const seg = route[i];
   if (seg.type === 'title') return 'Start';
+  if (seg.type === 'map') return 'Map';
   if (seg.type !== 'stop') return '';
   return seg.stop.exit ?? seg.stop.short ?? seg.stop.place;
 };
@@ -20,6 +22,7 @@ const anchor = (i: number) => {
   if (seg.type === 'title') return 'start';
   if (seg.type === 'vms') return `${seg.stop.id}-board`;
   if (seg.type === 'project') return `project-${seg.project.id}`;
+  if (seg.type === 'map') return 'route-map';
   return seg.stop.id;
 };
 ---
@@ -39,7 +42,7 @@ const anchor = (i: number) => {
         {
           route.map((seg, i) => (
             <div
-              class="seg"
+              class:list={['seg', { 'seg--map': seg.type === 'map' }]}
               style={`--i: ${i}`}
               data-seg={i}
               data-scene={seg.scene}
@@ -95,16 +98,19 @@ const anchor = (i: number) => {
                   links={seg.project.links}
                 />
               )}
+              {seg.type === 'map' && <RouteMap id={anchor(i)} />}
               {seg.type === 'vms' && seg.stop.counters && (
                 <Vms id={anchor(i)} label={`${seg.stop.org}, ${seg.stop.role}: before and after`} counters={seg.stop.counters} />
               )}
-              <div
-                class:list={['posts', { 'posts--mast': seg.type === 'vms', 'posts--compact': seg.type === 'project' }]}
-                aria-hidden="true"
-              >
-                <i />
-                {seg.type !== 'vms' && <i />}
-              </div>
+              {seg.type !== 'map' && (
+                <div
+                  class:list={['posts', { 'posts--mast': seg.type === 'vms', 'posts--compact': seg.type === 'project' }]}
+                  aria-hidden="true"
+                >
+                  <i />
+                  {seg.type !== 'vms' && <i />}
+                </div>
+              )}
             </div>
           ))
         }
@@ -256,6 +262,20 @@ const anchor = (i: number) => {
     flex-direction: column;
     align-items: center;
     margin: 0;
+  }
+
+  /* The closing map covers the whole stage, sea to the edges, and slides in over the road. */
+  :global(html.drive) .seg--map {
+    top: 0;
+    bottom: 0;
+    justify-content: center;
+    padding: 64px 0 52px;
+    background: #1d2b4f;
+  }
+
+  :global(html.drive) .seg--map .map {
+    width: min(1100px, calc(100vw - 32px), calc((100svh - 156px) * 1.6 + 40px));
+    box-shadow: none;
   }
 
   :global(html.drive) .hint {

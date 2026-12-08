@@ -145,6 +145,7 @@ export function startDrive() {
     }
 
     boards.forEach((seg) => setBoard(seg, p > Number(seg.dataset.seg) - 0.15));
+    root.classList.toggle('at-map', segs[Math.round(p)]?.dataset.type === 'map');
     updateHud(p);
 
     const near = Math.round(p);
@@ -190,7 +191,7 @@ export function startDrive() {
   }
 
   function disable() {
-    root.classList.remove('drive');
+    root.classList.remove('drive', 'at-map');
     journey!.style.height = '';
     track!.style.transform = '';
     boards.forEach((seg) => {
