@@ -76,7 +76,11 @@ interface ThemeSpec {
   mid: LayerSpec;
   ground: string;
   vehicle: Vehicle;
+  /** Animated weather: drive.ts keeps a frame loop running only while one of these is on screen. */
+  weather?: Weather;
 }
+
+type Weather = 'snow' | 'rain' | 'haze';
 
 const m = (k: Kind, w: [number, number], h: [number, number], gap: [number, number], weight = 1): Maker => ({
   k, w, h, gap, weight,
@@ -118,12 +122,14 @@ const THEMES: Record<Scene, ThemeSpec> = {
     },
     ground: '#b89b68',
     vehicle: 'pickup',
+    weather: 'haze',
   },
   skyline: {
     far: { period: 1600, makers: [m('tower', [40, 95], [130, 320], [0, 10])] },
     mid: { period: 1200, makers: [m('brownstone', [90, 140], [55, 95], [0, 6])] },
     ground: '#6e7370',
     vehicle: 'cab',
+    weather: 'snow',
   },
   harbor: {
     far: { period: 1500, water: 34, makers: [m('tower', [36, 80], [90, 240], [0, 14])] },
@@ -143,6 +149,7 @@ const THEMES: Record<Scene, ThemeSpec> = {
     mid: { period: 900, makers: [m('palm', [60, 80], [120, 175], [90, 220])] },
     ground: '#cdb98b',
     vehicle: 'convertible',
+    weather: 'rain',
   },
   suburb: {
     far: { period: 1600, ridge: { base: 20, amp: 22 } },
@@ -656,6 +663,15 @@ const VEHICLES: Record<Vehicle, DrawVehicle> = {
   },
 };
 
+/** Whether a scene animates on its own (falling snow or rain, shimmering heat). */
+export const hasWeather = (scene: Scene) => Boolean(THEMES[scene]?.weather);
+
+// Particles for snow and rain: fixed random starts, moved by time and the camera.
+const PARTICLES = (() => {
+  const rand = seeded(hash('weather'));
+  return Array.from({ length: 140 }, () => ({ x: rand(), y: rand(), v: 0.6 + rand() * 0.8, w: rand() * 6 }));
+})();
+
 export function createScene(canvas: HTMLCanvasElement, scenes: Scene[]) {
   // The canvas holds one pixel per PX×PX block of the screen, and CSS scales it up
   // by exactly PX with `image-rendering: pixelated`. Drawing code works in CSS px.
@@ -710,8 +726,40 @@ export function createScene(canvas: HTMLCanvasElement, scenes: Scene[]) {
     ctx.drawImage(buf, 0, r0, cols, r1 - r0, 0, r0 * PX, cols * PX, (r1 - r0) * PX);
   }
 
-  /** `p` is the eased route position (0 = first segment); `camX` is the camera in px. */
-  function draw(p: number, camX: number) {
+  /** Snow, rain or heat shimmer at `amount` (0–1), straight onto the canvas so it can be translucent. */
+  function weather(kind: Weather, amount: number, t: number, camX: number, horizon: number, s: number) {
+    const CW = cols * PX;
+    const CH = rows * PX;
+    const wrap = (v: number, m: number) => ((v % m) + m) % m;
+    if (kind === 'snow') {
+      ctx.fillStyle = rgb([255, 255, 255], 0.85 * amount);
+      for (const f of PARTICLES.slice(0, 90)) {
+        const x = wrap(f.x * CW - camX * 0.3 + Math.sin(t * 0.0012 + f.w) * 12 * s, CW);
+        const y = wrap(f.y * CH + t * 0.03 * f.v * s, CH);
+        block(ctx, x, y, PX * (f.v > 1.1 ? 2 : 1), PX * (f.v > 1.1 ? 2 : 1));
+      }
+    } else if (kind === 'rain') {
+      ctx.fillStyle = rgb([205, 225, 250], 0.6 * amount);
+      for (const d of PARTICLES) {
+        const x = wrap(d.x * CW - camX * 0.45 - t * 0.08 * s, CW);
+        const y = wrap(d.y * CH + t * 0.5 * d.v * s, CH);
+        block(ctx, x, y, PX, PX * 4);
+        block(ctx, x - PX, y + PX * 4, PX, PX * 2);
+      }
+    } else {
+      // Heat shimmer: broken rows of light pixels above the horizon, sliding back and forth.
+      ctx.fillStyle = rgb([255, 244, 214], 0.22 * amount);
+      const band = 36 * s;
+      for (let y = horizon - band; y < horizon; y += PX * 2) {
+        const shift = Math.sin(t * 0.004 + y * 0.09) * 3 * PX - wrap(camX * 0.12, PX * 12);
+        for (let x = shift; x < CW; x += PX * 12) block(ctx, x, y, PX * 5, PX);
+      }
+    }
+  }
+
+  /** `p` is the eased route position (0 = first segment); `camX` is the camera in px;
+   *  `now` is the time in ms, which only weather uses. */
+  function draw(p: number, camX: number, now = 0) {
     const s = clamp(H / 820, 0.6, 1.25) * (W < 600 ? 0.85 : 1);
     const CW = cols * PX;
     const CH = rows * PX;
@@ -801,6 +849,9 @@ export function createScene(canvas: HTMLCanvasElement, scenes: Scene[]) {
     const laneY = roadTop + roadH * 0.42;
     const dashPhase = snap(-(camX % (dash + gap)));
     for (let x = dashPhase; x < W; x += dash + gap) block(ctx, x, laneY, dash, 3 * s);
+
+    const kind = THEMES[current].weather;
+    if (kind && sink < 1) weather(kind, 1 - sink, now, camX, horizon, s);
 
     // The vehicle changes with the era, at the same moment the scenery swaps.
     const carX = snap(W * 0.2);

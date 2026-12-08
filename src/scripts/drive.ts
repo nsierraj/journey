@@ -1,5 +1,5 @@
 import type { Scene } from '../data/journey';
-import { createScene } from './scene';
+import { createScene, hasWeather } from './scene';
 
 // Vertical scroll drives the car horizontally along the route. Each segment
 // gets a dwell so its sign rests in the middle of the screen before the road moves on.
@@ -45,6 +45,10 @@ export function startDrive() {
   let step = 0;
   let queued = false;
   let current = -1;
+  // Where the last scroll left the camera, for the weather loop to redraw between scrolls.
+  let lastP = 0;
+  let lastCam = 0;
+  let looping = false;
 
   const driving = () => root.classList.contains('drive');
 
@@ -132,7 +136,13 @@ export function startDrive() {
     const camX = p * segW;
 
     track!.style.transform = `translate3d(${-camX}px, 0, 0)`;
-    scene?.draw(p, camX);
+    lastP = p;
+    lastCam = camX;
+    scene?.draw(p, camX, performance.now());
+    if (weatherNear() && !looping) {
+      looping = true;
+      requestAnimationFrame(tick);
+    }
 
     boards.forEach((seg) => setBoard(seg, p > Number(seg.dataset.seg) - 0.15));
     updateHud(p);
@@ -146,6 +156,22 @@ export function startDrive() {
         else a.removeAttribute('aria-current');
       });
     }
+  }
+
+  /** Snow, rain or heat shimmer on screen: the scene needs frames even when nobody scrolls. */
+  function weatherNear() {
+    return hasWeather(scenes[Math.floor(lastP)]) || hasWeather(scenes[Math.ceil(lastP)]);
+  }
+
+  // Runs only while weather is on screen, the tab is visible and the drive is on
+  // (the drive is already off under reduced motion). Scrolling redraws on its own.
+  function tick(now: number) {
+    if (!driving() || document.hidden || !weatherNear()) {
+      looping = false;
+      return;
+    }
+    scene?.draw(lastP, lastCam, now);
+    requestAnimationFrame(tick);
   }
 
   const queue = () => {
@@ -206,6 +232,9 @@ export function startDrive() {
   );
 
   window.addEventListener('scroll', queue, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) queue();
+  });
   window.addEventListener('resize', () => {
     if (!driving()) return;
     const raw = (window.scrollY - journey!.offsetTop) / step;
