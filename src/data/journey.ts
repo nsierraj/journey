@@ -1,0 +1,260 @@
+// Every page renders from this file. To add a stop, add an entry to `stops`
+// and pick an existing `scene` — no drawing code needs to change.
+//
+// Source of truth for facts: career-ops-data/cv.md and career-history/.
+// Respect the Do Not Claim guardrails in modes/_profile.md (no trading-systems
+// or high-availability claims for the exchange years, no OSS authorship, etc.).
+
+export type Scene =
+  | 'colonial' // León: domes, bell towers, hills
+  | 'bajio' // Silao: auto plant, agave
+  | 'desert' // the drive north: mesas, yucca
+  | 'skyline' // New York: towers, water towers
+  | 'harbor' // Jersey City: skyline across the water, cranes
+  | 'coast' // Miami: ocean, palms
+  | 'suburb' // Miami: new homes and palms
+  | 'atlanta' // Atlanta: towers and pines
+  | 'workshop' // side projects: a garage by the road
+  | 'open'; // the road ahead
+
+/** Highway sign colors, used for meaning: green = career, brown = side projects, orange = what's next. */
+export type SignKind = 'guide' | 'recreation' | 'construction';
+
+export interface Counter {
+  label: string;
+  before: string;
+  after: string;
+}
+
+export interface Link {
+  label: string;
+  href: string;
+  note?: string;
+}
+
+export interface Stop {
+  id: string;
+  /** Shown on the exit tab, e.g. "1994". */
+  exit?: string;
+  place: string;
+  org?: string;
+  role?: string;
+  dates?: string;
+  bullets?: string[];
+  links?: Link[];
+  scene: Scene;
+  sign?: SignKind;
+  /** Before → after numbers, shown on a message board right after this stop. */
+  counters?: Counter[];
+  /** Pull-through sign with an arrow instead of an exit tab. */
+  arrow?: 'up';
+  /** Label on the route rail when there's no exit year. Defaults to `place`. */
+  short?: string;
+}
+
+export const profile = {
+  name: 'Amado Sierra',
+  title: 'Director of Software Engineering',
+  focus: 'Platform engineering, DevOps, ServiceNow and AI enablement',
+  thesis: 'I build the platforms other people’s work runs on.',
+  location: 'Atlanta, GA',
+  since: 1994,
+  email: 'sierra.amado@gmail.com',
+  linkedin: 'https://www.linkedin.com/in/amadosierra',
+  github: 'https://github.com/nsierraj',
+  blog: 'https://nsierraj.github.io',
+  repo: 'https://github.com/nsierraj/journey',
+};
+
+export const stops: Stop[] = [
+  {
+    id: 'leon',
+    exit: '1994',
+    place: 'León, Guanajuato',
+    org: 'Instituto Tecnológico de León and Televisa',
+    role: 'Computer engineering student, then IT developer',
+    dates: 'Jan 1994 – Aug 1996',
+    bullets: [
+      'BS in Computer Engineering, Instituto Tecnológico de León, 1995',
+      'Started at Televisa a year before graduating',
+      'Installed the company’s first computer network',
+      'Maintained the purchasing and asset-tracking software',
+    ],
+    scene: 'colonial',
+  },
+  {
+    id: 'bajio',
+    exit: '1996',
+    place: 'Silao and León',
+    org: 'EDS and Banco del Bajío',
+    role: 'Developer',
+    dates: 'Aug 1996 – May 2000',
+    bullets: [
+      'EDS: main technical contact for network issues at a car plant',
+      'Built the plant’s help desk app and an inventory-tracking database',
+      'Banco del Bajío: helped launch the bank’s Internet banking, in JavaScript, PHP, C and HTML',
+    ],
+    scene: 'bajio',
+  },
+  {
+    id: 'north',
+    place: 'New York',
+    role: 'Moved from León to the New York area in 2000',
+    scene: 'desert',
+    arrow: 'up',
+    short: 'North',
+  },
+  {
+    id: 'nbcu',
+    exit: '2000',
+    place: 'New York, NY',
+    org: 'NBCUniversal',
+    role: 'Software developer (consultant)',
+    dates: 'May 2000 – Mar 2004',
+    bullets: [
+      'Built and maintained applications in C++',
+      'Automated operations workflows in BMC Remedy, my first ITSM platform',
+    ],
+    scene: 'skyline',
+  },
+  {
+    id: 'ise',
+    exit: '2004',
+    place: 'New York, NY',
+    org: 'International Securities Exchange',
+    role: 'Senior software developer',
+    dates: 'Mar 2004 – May 2012',
+    bullets: [
+      'Lead developer for the ITSM platform: change, release, incident, problem and the CMDB',
+      'Built the company-wide request system, from onboarding to procurement',
+      'Worked in BMC Remedy, then in ServiceNow from 2009',
+      'Internal Customer Service Award, 2007',
+    ],
+    scene: 'skyline',
+  },
+  {
+    id: 'directedge',
+    exit: '2012',
+    place: 'Jersey City, NJ',
+    org: 'Direct Edge, later BATS Global Markets',
+    role: 'Senior ServiceNow developer',
+    dates: 'Jun 2012 – Jan 2015',
+    bullets: [
+      'Designed ITIL processes for the catalog, incidents, changes, problems and assets',
+      'Built the CMDB with Discovery, custom feeds and asset integration',
+      'Delivered request workflows for new hires, separations, access and member onboarding',
+    ],
+    scene: 'harbor',
+  },
+  {
+    id: 'lennar-2015',
+    exit: '2015',
+    place: 'Miami, FL',
+    org: 'Lennar',
+    role: 'Senior ServiceNow developer and administrator',
+    dates: 'Mar 2015 – Dec 2016',
+    bullets: [
+      'Joined as the only ServiceNow technical resource, the day the contract was signed',
+      'Built the ITSM foundation and the CMDB, and moved ~200 ITIL users off the old service desk tool',
+      'Set the platform’s design standards: out of the box first, reusable subflows, decision tables over hardcoded logic',
+    ],
+    scene: 'coast',
+  },
+  {
+    id: 'lennar-2016',
+    exit: '2016',
+    place: 'Miami, FL',
+    org: 'Lennar',
+    role: 'Senior manager, ServiceNow development and ITSM',
+    dates: 'Dec 2016 – Mar 2022',
+    bullets: [
+      'Grew the ServiceNow practice into a 14-person team and ran the platform as a product',
+      'Led the COVID health and safety app used daily by 10,000+ employees to keep job sites open',
+      'Brought 8,000+ laptops, 50+ stockrooms and 2,000+ servers under asset tracking',
+      'Found 99% of approval requests were approved, then removed the low-risk steps',
+    ],
+    scene: 'suburb',
+    counters: [{ label: 'ServiceNow team', before: '1 person', after: '14 people' }],
+  },
+  {
+    id: 'lennar-2022',
+    exit: '2022',
+    place: 'Atlanta, GA',
+    org: 'Lennar',
+    role: 'Director of Software Engineering',
+    dates: 'Mar 2022 – Aug 2026',
+    bullets: [
+      'Founded the DevOps practice from zero, serving ~500 developers on AWS and Azure',
+      'Launched a Backstage developer portal whose golden paths every AWS team uses',
+      'Led teams of up to 24 people and a $1M–$2M platform portfolio',
+      'Scaled GitHub Copilot to 300+ developers at 64% active use',
+      'Delivered the AI platform on AWS (SageMaker, Bedrock, AgentCore) and led the Claude Code rollout across IT',
+    ],
+    scene: 'atlanta',
+    counters: [
+      { label: 'Cloud environment setup', before: '2 weeks', after: 'hours' },
+      { label: 'Deployments', before: 'ad hoc', after: '25–50 a week' },
+      { label: 'CI/CD availability', before: '99.5%', after: '99.9%' },
+    ],
+  },
+  {
+    id: 'workshop',
+    place: 'Workshop',
+    role: 'Things I build and write on my own time',
+    links: [
+      { label: 'Blog', href: 'https://nsierraj.github.io', note: 'Notes on platforms, ITSM and AI at work' },
+      { label: 'Project Hop', href: 'https://nsierraj.github.io/project-hop/', note: 'A browser game' },
+      { label: '1024', href: 'https://nsierraj.github.io/1024-game/', note: 'A sliding-tile puzzle' },
+      { label: 'This site', href: 'https://github.com/nsierraj/journey', note: 'Built with Astro' },
+    ],
+    scene: 'workshop',
+    sign: 'recreation',
+  },
+  {
+    id: 'next',
+    place: 'Next stop',
+    short: 'Next',
+    role: 'Under construction',
+    bullets: [
+      'Looking for Director or Senior Director roles in platform engineering, developer experience, DevOps or AI enablement',
+      'Based in Atlanta, open to remote across the US',
+    ],
+    scene: 'open',
+    sign: 'construction',
+  },
+];
+
+export const education = [
+  { degree: 'MBA, Strategic Leadership', school: 'Florida International University' },
+  { degree: 'BS, Computer Engineering', school: 'Instituto Tecnológico de León', year: '1995' },
+];
+
+export const certifications = [
+  'Moveworks Academy: Agent Studio Developer, Level 1 (2026)',
+  'ServiceNow Certified System Administrator',
+  'ITIL v3 Foundation',
+  'Microsoft Certified: Azure Fundamentals',
+  'Lean Six Sigma Yellow Belt',
+];
+
+export const skills: { area: string; items: string }[] = [
+  { area: 'Platform and cloud', items: 'AWS (Organizations, Control Tower, EKS, Lambda), Azure (AKS, Functions), Terraform and HCP Terraform, Kubernetes, Docker, Bicep' },
+  { area: 'CI/CD and DevSecOps', items: 'GitHub Enterprise and Actions, Azure DevOps, Backstage, SonarQube, Snyk, Checkov, GitHub Advanced Security, DORA metrics' },
+  { area: 'ServiceNow', items: 'ITSM, ITOM, CMDB and Discovery, Service Mapping, CSDM, SAM Pro, HAM Pro, GRC, Now Assist, AI Agent Studio, Performance Analytics' },
+  { area: 'AI', items: 'AWS AgentCore, Amazon Bedrock, SageMaker, GitHub Copilot enablement, Claude Code rollout, responsible-AI guardrails' },
+  { area: 'Languages', items: 'English (fluent), Spanish (native)' },
+];
+
+/** The scroll route: one segment per stop, plus a message board after any stop with counters. */
+export type Segment =
+  | { type: 'title'; scene: Scene }
+  | { type: 'stop'; stop: Stop; scene: Scene }
+  | { type: 'vms'; stop: Stop; scene: Scene };
+
+export const route: Segment[] = [
+  { type: 'title', scene: 'colonial' },
+  ...stops.flatMap((stop): Segment[] => [
+    { type: 'stop', stop, scene: stop.scene },
+    ...(stop.counters ? [{ type: 'vms' as const, stop, scene: stop.scene }] : []),
+  ]),
+];

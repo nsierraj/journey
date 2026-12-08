@@ -1,0 +1,311 @@
+---
+import Base from '../layouts/Base.astro';
+import { certifications, education, profile, skills, stops } from '../data/journey';
+import { url } from '../lib/url';
+
+// Résumé order is newest first; the drive is oldest first. Same data either way.
+const roles = stops.filter((s) => s.org && s.sign !== 'construction').reverse();
+const projects = stops.find((s) => s.id === 'workshop')?.links ?? [];
+const linkedinLabel = profile.linkedin.replace(/^https:\/\/(www\.)?/, '');
+const githubLabel = profile.github.replace(/^https:\/\//, '');
+---
+
+<Base title={`${profile.name}, résumé`} description={`Résumé of ${profile.name}, ${profile.title}. ${profile.focus}.`}>
+  <div class="page">
+    <nav class="actions" aria-label="Résumé actions">
+      <a href={url('')}>Back to the drive</a>
+      <button type="button" id="print">Save as PDF</button>
+    </nav>
+
+    <header>
+      <h1>{profile.name}</h1>
+      <p class="title">{profile.title}</p>
+      <p class="focus">{profile.focus}</p>
+      <ul class="contact">
+        <li>{profile.location}</li>
+        <li><a href={`mailto:${profile.email}`}>{profile.email}</a></li>
+        <li><a href={profile.linkedin}>{linkedinLabel}</a></li>
+        <li><a href={profile.github}>{githubLabel}</a></li>
+      </ul>
+    </header>
+
+    <section aria-labelledby="exp">
+      <h2 id="exp">Experience</h2>
+      {
+        roles.map((r) => (
+          <article class="role">
+            <div class="role-head">
+              <h3>
+                {r.role}, {r.org}
+              </h3>
+              <p class="when">{r.dates}</p>
+            </div>
+            <p class="where">{r.place}</p>
+            {r.counters && (
+              <p class="results">
+                {r.counters.map((c, i) => (
+                  <span>
+                    {i > 0 && '; '}
+                    {c.label}: {c.before} to {c.after}
+                  </span>
+                ))}
+              </p>
+            )}
+            <ul>
+              {r.bullets?.map((b) => (
+                <li>{b}</li>
+              ))}
+            </ul>
+          </article>
+        ))
+      }
+    </section>
+
+    <section aria-labelledby="edu">
+      <h2 id="edu">Education</h2>
+      <ul class="plain">
+        {
+          education.map((e) => (
+            <li>
+              <strong>{e.degree}</strong>, {e.school}
+              {e.year && `, ${e.year}`}
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section aria-labelledby="certs">
+      <h2 id="certs">Certifications</h2>
+      <ul class="plain">
+        {certifications.map((c) => <li>{c}</li>)}
+      </ul>
+    </section>
+
+    <section aria-labelledby="skills">
+      <h2 id="skills">Skills</h2>
+      <dl>
+        {
+          skills.map((s) => (
+            <div>
+              <dt>{s.area}</dt>
+              <dd>{s.items}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </section>
+
+    <section aria-labelledby="side" class="no-print">
+      <h2 id="side">Side projects</h2>
+      <ul class="plain">
+        {
+          projects.map((p) => (
+            <li>
+              <a href={p.href}>{p.label}</a>
+              {p.note && <span class="note">{p.note}</span>}
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+  </div>
+</Base>
+
+<script>
+  document.getElementById('print')?.addEventListener('click', () => window.print());
+</script>
+
+<style>
+  .page {
+    max-width: 46rem;
+    margin: 0 auto;
+    padding: 24px 16px 64px;
+  }
+
+  .actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 36px;
+  }
+
+  .actions a {
+    color: var(--link);
+    font-weight: 700;
+    text-underline-offset: 3px;
+  }
+
+  .actions button {
+    padding: 8px 14px 6px;
+    border: 0;
+    border-radius: 7px;
+    background: var(--sign-green);
+    color: var(--sign-white);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  header {
+    padding-bottom: 18px;
+    border-bottom: 3px solid var(--sign-green);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(2.1rem, 1.6rem + 2vw, 2.8rem);
+    font-weight: 800;
+    line-height: 1.05;
+  }
+
+  .title {
+    margin: 6px 0 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  .focus {
+    margin: 2px 0 0;
+    color: var(--muted);
+  }
+
+  .contact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.95rem;
+  }
+
+  .contact a,
+  .plain a {
+    color: var(--link);
+    text-underline-offset: 3px;
+  }
+
+  section {
+    margin-top: 30px;
+  }
+
+  h2 {
+    margin: 0 0 12px;
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: var(--link);
+  }
+
+  .role + .role {
+    margin-top: 22px;
+  }
+
+  .role-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 2px 16px;
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 1.08rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .when {
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .where {
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--muted);
+  }
+
+  .results {
+    margin: 6px 0 0;
+    font-weight: 600;
+  }
+
+  .role ul {
+    margin: 6px 0 0;
+    padding-left: 1.2em;
+  }
+
+  .role li + li {
+    margin-top: 3px;
+  }
+
+  .plain {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .plain li + li {
+    margin-top: 6px;
+  }
+
+  .note {
+    margin-left: 8px;
+    color: var(--muted);
+  }
+
+  dl {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+  }
+
+  dt {
+    font-weight: 700;
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  @media print {
+    :root {
+      --paper: #fff;
+      --ink: #000;
+      --muted: #333;
+      --link: #000;
+    }
+
+    body {
+      font-size: 10pt;
+    }
+
+    .actions,
+    .no-print {
+      display: none;
+    }
+
+    .page {
+      max-width: none;
+      padding: 0;
+    }
+
+    a {
+      text-decoration: none;
+    }
+
+    .role {
+      break-inside: avoid;
+    }
+
+    section {
+      margin-top: 16px;
+    }
+  }
+</style>

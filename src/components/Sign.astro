@@ -1,0 +1,225 @@
+---
+import type { Link, SignKind } from '../data/journey';
+
+interface Props {
+  id: string;
+  place: string;
+  kind?: SignKind;
+  exit?: string;
+  arrow?: 'up';
+  org?: string;
+  role?: string;
+  dates?: string;
+  bullets?: string[];
+  links?: Link[];
+  /** The title sign uses an h1; every stop uses an h2. */
+  as?: 'h1' | 'h2';
+}
+
+const { id, place, kind = 'guide', exit, arrow, org, role, dates, bullets, links, as: Heading = 'h2' } =
+  Astro.props;
+---
+
+<article class:list={['sign', `sign--${kind}`]} id={id} aria-labelledby={`${id}-name`}>
+  {exit && <p class="sign-tab">Exit {exit}</p>}
+  <div class="sign-face">
+    <Heading class="sign-place" id={`${id}-name`}>{place}</Heading>
+    {org && <p class="sign-org">{org}</p>}
+    {role && <p class="sign-role">{role}</p>}
+    {dates && <p class="sign-dates">{dates}</p>}
+    {
+      arrow && (
+        <svg class="sign-arrow" viewBox="0 0 40 52" aria-hidden="true">
+          <path d="M20 2 38 22H26v28H14V22H2Z" fill="currentColor" />
+        </svg>
+      )
+    }
+    {
+      bullets && (
+        <ul class="sign-list">
+          {bullets.map((b) => (
+            <li>{b}</li>
+          ))}
+        </ul>
+      )
+    }
+    {
+      links && (
+        <ul class="sign-links">
+          {links.map((l) => (
+            <li>
+              <a href={l.href}>{l.label}</a>
+              {l.note && <span>{l.note}</span>}
+            </li>
+          ))}
+        </ul>
+      )
+    }
+    <slot />
+  </div>
+</article>
+
+<style>
+  .sign {
+    width: var(--sign-w);
+    display: flex;
+    flex-direction: column;
+    flex: none;
+  }
+
+  .sign-tab {
+    align-self: flex-end;
+    margin: 0 22px -1px 0;
+    padding: 5px 14px 2px;
+    background: var(--sign-green);
+    color: var(--sign-white);
+    font-weight: 700;
+    font-size: 1rem;
+    letter-spacing: 0.01em;
+    border-radius: 9px 9px 0 0;
+    box-shadow:
+      inset 0 0 0 3px var(--sign-green),
+      inset 0 0 0 5px var(--sign-white);
+    clip-path: inset(0 0 3px 0);
+  }
+
+  .sign-face {
+    position: relative;
+    padding: 22px 26px 22px;
+    border-radius: 12px;
+    background: var(--sign-green);
+    color: var(--sign-white);
+    box-shadow:
+      inset 0 0 0 5px var(--sign-green),
+      inset 0 0 0 8px var(--sign-white),
+      0 10px 24px rgb(0 0 0 / 0.22);
+  }
+
+  .sign--recreation .sign-face,
+  .sign--recreation .sign-tab {
+    background: var(--sign-brown);
+    box-shadow:
+      inset 0 0 0 5px var(--sign-brown),
+      inset 0 0 0 8px var(--sign-white),
+      0 10px 24px rgb(0 0 0 / 0.22);
+  }
+
+  .sign--construction .sign-face {
+    background: var(--work-orange);
+    color: var(--work-ink);
+    box-shadow:
+      inset 0 0 0 5px var(--work-orange),
+      inset 0 0 0 8px var(--work-ink),
+      0 10px 24px rgb(0 0 0 / 0.22);
+  }
+
+  .sign-place {
+    margin: 0;
+    font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.15rem);
+    line-height: 1.08;
+    font-weight: 800;
+    letter-spacing: -0.005em;
+  }
+
+  .sign-org {
+    margin: 6px 0 0;
+    font-size: 1.1rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .sign-role {
+    margin: 4px 0 0;
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+
+  .sign-dates {
+    margin: 2px 0 0;
+    font-size: 0.92rem;
+    opacity: 0.85;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sign-arrow {
+    display: block;
+    width: 34px;
+    margin: 14px 0 2px;
+  }
+
+  .sign-list,
+  .sign-links {
+    margin: 14px 0 0;
+    padding: 12px 0 0;
+    list-style: none;
+    border-top: 2px solid currentColor;
+  }
+
+  .sign-list li {
+    position: relative;
+    padding-left: 18px;
+    font-size: 0.98rem;
+    line-height: 1.4;
+  }
+
+  .sign-list li + li {
+    margin-top: 6px;
+  }
+
+  .sign-list li::before {
+    content: '';
+    position: absolute;
+    left: 2px;
+    top: 0.5em;
+    width: 7px;
+    height: 7px;
+    background: currentColor;
+  }
+
+  .sign-links {
+    display: grid;
+    gap: 10px;
+  }
+
+  .sign-links a {
+    font-weight: 800;
+    font-size: 1.15rem;
+    text-underline-offset: 3px;
+  }
+
+  .sign-links span {
+    display: block;
+    font-size: 0.92rem;
+    opacity: 0.88;
+  }
+
+  /* Phones and short windows: keep the longest signs above the road. */
+  @media (max-width: 560px), (max-height: 720px) {
+    .sign-face {
+      padding: 18px 20px;
+    }
+
+    .sign-org {
+      font-size: 1rem;
+    }
+
+    .sign-role,
+    .sign-dates {
+      font-size: 0.9rem;
+    }
+
+    .sign-list {
+      margin-top: 10px;
+      padding-top: 9px;
+    }
+
+    .sign-list li {
+      font-size: 0.9rem;
+      line-height: 1.35;
+    }
+
+    .sign-list li + li {
+      margin-top: 4px;
+    }
+  }
+</style>

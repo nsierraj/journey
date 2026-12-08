@@ -1,0 +1,108 @@
+---
+import type { Counter } from '../data/journey';
+
+interface Props {
+  id: string;
+  label: string;
+  counters: Counter[];
+}
+
+const { id, label, counters } = Astro.props;
+---
+
+<section class="vms" id={id} aria-label={label}>
+  <ul class="sr-only">
+    {
+      counters.map((c) => (
+        <li>
+          {c.label}: from {c.before} to {c.after}
+        </li>
+      ))
+    }
+  </ul>
+  <div class="vms-housing" aria-hidden="true">
+    <div class="vms-screen">
+      {
+        counters.map((c) => (
+          <div class="vms-row">
+            <span class="vms-label">{c.label}</span>
+            <span class="vms-value" data-before={c.before} data-after={c.after}>
+              {c.before} → {c.after}
+            </span>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .vms {
+    width: min(520px, calc(100vw - 32px));
+    flex: none;
+  }
+
+  .vms-housing {
+    padding: 10px;
+    background: var(--vms-housing);
+    border-radius: 6px;
+    box-shadow: 0 10px 24px rgb(0 0 0 / 0.25);
+  }
+
+  .vms-screen {
+    position: relative;
+    display: grid;
+    gap: 14px;
+    padding: 18px 20px;
+    background: #000;
+    border-radius: 2px;
+    color: var(--led);
+    font-family: var(--font-led);
+    font-weight: 600;
+  }
+
+  /* LED dot-matrix texture */
+  .vms-screen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(circle, transparent 52%, rgb(0 0 0 / 0.55) 58%);
+    background-size: 4px 4px;
+  }
+
+  .vms-row {
+    display: grid;
+    gap: 2px;
+  }
+
+  .vms-label {
+    font-size: 0.85rem;
+    color: var(--led-dim);
+  }
+
+  .vms-value {
+    font-size: clamp(1.4rem, 1.1rem + 1.4vw, 1.9rem);
+    line-height: 1.1;
+    text-shadow: 0 0 8px rgb(255 176 0 / 0.55);
+  }
+
+  :global(.vms.is-after) .vms-value {
+    animation: flip 520ms steps(1, end);
+  }
+
+  @keyframes flip {
+    0% {
+      opacity: 0.1;
+    }
+    25% {
+      opacity: 1;
+    }
+    45% {
+      opacity: 0.15;
+    }
+    60% {
+      opacity: 1;
+    }
+  }
+</style>

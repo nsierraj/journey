@@ -1,0 +1,299 @@
+---
+import Base from '../layouts/Base.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import Sign from '../components/Sign.astro';
+import Vms from '../components/Vms.astro';
+import ContactDialog from '../components/ContactDialog.astro';
+import { profile, route } from '../data/journey';
+import { url } from '../lib/url';
+
+const railLabel = (i: number) => {
+  const seg = route[i];
+  if (seg.type === 'title') return 'Start';
+  if (seg.type !== 'stop') return '';
+  return seg.stop.exit ?? seg.stop.short ?? seg.stop.place;
+};
+const anchor = (i: number) => {
+  const seg = route[i];
+  return seg.type === 'title' ? 'start' : seg.type === 'vms' ? `${seg.stop.id}-board` : seg.stop.id;
+};
+---
+
+<Base
+  title={`${profile.name}, ${profile.title}`}
+  description={`${profile.name}: ${profile.focus}. A drive through the route from León in 1994 to Atlanta today.`}
+  drive
+>
+  <a class="skip" href={url('resume/')}>Skip to the résumé</a>
+  <SiteHeader />
+
+  <main id="journey" class="journey">
+    <div class="stage">
+      <canvas id="world" aria-hidden="true"></canvas>
+      <div class="track" id="track">
+        {
+          route.map((seg, i) => (
+            <div class="seg" style={`--i: ${i}`} data-seg={i} data-scene={seg.scene} data-type={seg.type}>
+              {seg.type === 'title' && (
+                <Sign id="start" as="h1" place={profile.name} org={profile.title} role={profile.focus}>
+                  <p class="thesis">{profile.thesis}</p>
+                  <p class="hint">Scroll to drive the route, from León in 1994 to what’s next.</p>
+                </Sign>
+              )}
+              {seg.type === 'stop' && (
+                <Sign
+                  id={seg.stop.id}
+                  place={seg.stop.place}
+                  kind={seg.stop.sign}
+                  exit={seg.stop.exit}
+                  arrow={seg.stop.arrow}
+                  org={seg.stop.org}
+                  role={seg.stop.role}
+                  dates={seg.stop.dates}
+                  bullets={seg.stop.bullets}
+                  links={seg.stop.links}
+                >
+                  {seg.stop.sign === 'construction' && (
+                    <p class="cta">
+                      <button type="button" data-contact-open>
+                        Get in touch
+                      </button>
+                      <a href={url('resume/')}>Read the résumé</a>
+                    </p>
+                  )}
+                </Sign>
+              )}
+              {seg.type === 'vms' && seg.stop.counters && (
+                <Vms id={anchor(i)} label={`${seg.stop.org}, ${seg.stop.role}: before and after`} counters={seg.stop.counters} />
+              )}
+              <div class:list={['posts', { 'posts--mast': seg.type === 'vms' }]} aria-hidden="true">
+                <i />
+                {seg.type !== 'vms' && <i />}
+              </div>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </main>
+
+  <nav class="rail" aria-label="Route">
+    <ol>
+      {
+        route.map((seg, i) =>
+          seg.type === 'vms' ? null : (
+            <li>
+              <a href={`#${anchor(i)}`} data-rail={i}>
+                {railLabel(i)}
+              </a>
+            </li>
+          ),
+        )
+      }
+    </ol>
+  </nav>
+
+  <ContactDialog />
+</Base>
+
+<script>
+  import { startDrive } from '../scripts/drive';
+  startDrive();
+</script>
+
+<style>
+  /* Without JS or with reduced motion: signs stacked on a quiet sky. */
+  .journey {
+    position: relative;
+    min-height: 100svh;
+    background: linear-gradient(#4f7fc6, #c4e1f4 70%, #e9ddb8);
+  }
+
+  .stage {
+    padding: 24px 0 64px;
+  }
+
+  #world,
+  .posts,
+  .hint,
+  .rail {
+    display: none;
+  }
+
+  .seg {
+    display: flex;
+    justify-content: center;
+    padding: 0 16px;
+    margin-bottom: 40px;
+  }
+
+  .thesis {
+    margin: 14px 0 0;
+    padding-top: 12px;
+    border-top: 2px solid currentColor;
+    font-size: 1.2rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .hint {
+    margin: 10px 0 0;
+    font-size: 0.95rem;
+    opacity: 0.88;
+  }
+
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    margin: 18px 0 0;
+  }
+
+  .cta button {
+    padding: 9px 16px 7px;
+    border: 0;
+    border-radius: 7px;
+    background: var(--work-ink);
+    color: var(--work-orange);
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .cta a {
+    font-weight: 700;
+    text-underline-offset: 3px;
+  }
+
+  /* The drive: a sticky stage, signs on posts along a horizontal track. */
+  :global(html.drive) .journey {
+    background: none;
+  }
+
+  :global(html.drive) .stage {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    padding: 0;
+    /* clip, not hidden: anchor jumps and focus must not scroll the stage sideways */
+    overflow: clip;
+  }
+
+  :global(html.drive) #world {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  :global(html.drive) .track {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
+  }
+
+  /* Signs stand on the verge: bottom edge at 74% of the stage height (see HORIZON/ROAD_TOP in scene.ts). */
+  :global(html.drive) .seg {
+    position: absolute;
+    top: var(--sign-top);
+    bottom: 26%;
+    left: calc(var(--i) * var(--seg, 100vw));
+    width: var(--seg, 100vw);
+    flex-direction: column;
+    align-items: center;
+    margin: 0;
+  }
+
+  :global(html.drive) .hint {
+    display: block;
+  }
+
+  :global(html.drive) .posts {
+    display: flex;
+    justify-content: space-between;
+    flex: 1;
+    width: var(--sign-w);
+    padding: 0 18%;
+  }
+
+  .posts i {
+    width: 10px;
+    background: linear-gradient(90deg, var(--post-dark), var(--post-light) 45%, var(--post-dark));
+  }
+
+  :global(html.drive) .posts--mast {
+    justify-content: center;
+  }
+
+  .posts--mast i {
+    width: 14px;
+  }
+
+  /* Route rail: one marker per stop, along the bottom of the road. */
+  :global(html.drive) .rail {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 10px;
+    z-index: 10;
+    padding: 0 12px;
+  }
+
+  .rail ol {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .rail a {
+    display: block;
+    min-width: 44px;
+    padding: 4px 7px 2px;
+    border-radius: 5px;
+    background: rgb(0 0 0 / 0.35);
+    color: var(--sign-white);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rail a:hover {
+    background: rgb(0 0 0 / 0.55);
+  }
+
+  .rail a[aria-current] {
+    background: var(--sign-green);
+    box-shadow:
+      inset 0 0 0 1.5px var(--sign-green),
+      inset 0 0 0 3px var(--sign-white);
+  }
+
+  @media (max-width: 720px) {
+    .rail ol {
+      gap: 3px;
+    }
+
+    .rail a {
+      min-width: 0;
+      width: 22px;
+      height: 10px;
+      padding: 0;
+      font-size: 0;
+      background: rgb(255 255 255 / 0.4);
+    }
+
+    .rail a[aria-current] {
+      width: 36px;
+      background: var(--sign-white);
+      box-shadow: none;
+    }
+  }
+</style>

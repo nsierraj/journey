@@ -1,0 +1,634 @@
+import type { Scene } from '../data/journey';
+
+// Flat-silhouette roadside scenery, drawn on a canvas behind the signs.
+// Each stop names a reusable scene theme; nothing here knows about specific jobs.
+// Geometry is in "design units" (a ~820px-tall viewport), multiplied by `s` at draw time.
+
+type RGB = [number, number, number];
+
+const hex = (h: string): RGB => [
+  parseInt(h.slice(1, 3), 16),
+  parseInt(h.slice(3, 5), 16),
+  parseInt(h.slice(5, 7), 16),
+];
+const mix = (a: RGB, b: RGB, t: number): RGB => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
+];
+const rgb = (c: RGB, a = 1) => `rgb(${c[0] | 0} ${c[1] | 0} ${c[2] | 0} / ${a})`;
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
+const smooth = (a: number, b: number, x: number) => {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+function seeded(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const hash = (s: string) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261);
+
+// Geometry, as fractions of the viewport height. The CSS in index.astro uses the same numbers.
+export const HORIZON = 0.7;
+export const ROAD_TOP = 0.76;
+
+// Time of day across the whole career: dawn in León, golden hour at the next stop.
+const SKY = [
+  { top: '#2e3a6b', bottom: '#f2a88a', sun: '#ffd9a8' },
+  { top: '#4f7fc6', bottom: '#f3d3b0', sun: '#ffe8c2' },
+  { top: '#3f83d6', bottom: '#c4e1f4', sun: '#fff6dd' },
+  { top: '#477cc2', bottom: '#e9ddb8', sun: '#ffe9b0' },
+  { top: '#3b4c8c', bottom: '#f5b565', sun: '#ffd27a' },
+].map((k) => ({ top: hex(k.top), bottom: hex(k.bottom), sun: hex(k.sun) }));
+
+const FAR_BASE = hex('#56636e');
+const MID_BASE = hex('#2c373d');
+const WATER = hex('#2e6f8e');
+const ASPHALT = hex('#3a3d40');
+const CAR = hex('#b5302a');
+
+type Kind =
+  | 'none' | 'block' | 'dome' | 'bell' | 'tree' | 'factory' | 'stack' | 'agave' | 'mesa'
+  | 'yucca' | 'scrub' | 'tower' | 'brownstone' | 'crane' | 'container' | 'condo' | 'palm'
+  | 'house' | 'pine' | 'shed' | 'post';
+
+interface Maker {
+  k: Kind;
+  w: [number, number];
+  h: [number, number];
+  gap: [number, number];
+  weight?: number;
+}
+interface LayerSpec {
+  period: number;
+  ridge?: { base: number; amp: number };
+  water?: number;
+  makers?: Maker[];
+  rail?: boolean;
+}
+interface ThemeSpec {
+  far: LayerSpec;
+  mid: LayerSpec;
+  ground: string;
+}
+
+const m = (k: Kind, w: [number, number], h: [number, number], gap: [number, number], weight = 1): Maker => ({
+  k, w, h, gap, weight,
+});
+
+const THEMES: Record<Scene, ThemeSpec> = {
+  colonial: {
+    far: { period: 1800, ridge: { base: 30, amp: 70 } },
+    mid: {
+      period: 1300,
+      makers: [
+        m('block', [80, 150], [35, 60], [4, 20], 4),
+        m('dome', [70, 90], [45, 60], [6, 30], 2),
+        m('bell', [24, 30], [100, 130], [6, 20], 1.5),
+        m('tree', [50, 70], [50, 70], [10, 40], 1),
+      ],
+    },
+    ground: '#8a7e4e',
+  },
+  bajio: {
+    far: { period: 1700, ridge: { base: 18, amp: 46 } },
+    mid: {
+      period: 1500,
+      makers: [
+        m('factory', [220, 320], [50, 70], [30, 80], 2),
+        m('stack', [14, 18], [120, 150], [10, 30], 1),
+        m('agave', [44, 60], [28, 40], [8, 30], 3),
+      ],
+    },
+    ground: '#857c47',
+  },
+  desert: {
+    far: { period: 2000, makers: [m('mesa', [220, 420], [60, 130], [60, 220])] },
+    mid: {
+      period: 1100,
+      makers: [m('yucca', [26, 34], [60, 95], [60, 180], 2), m('scrub', [30, 50], [10, 16], [20, 80], 3)],
+    },
+    ground: '#b89b68',
+  },
+  skyline: {
+    far: { period: 1600, makers: [m('tower', [40, 95], [130, 320], [0, 10])] },
+    mid: { period: 1200, makers: [m('brownstone', [90, 140], [55, 95], [0, 6])] },
+    ground: '#6e7370',
+  },
+  harbor: {
+    far: { period: 1500, water: 34, makers: [m('tower', [36, 80], [90, 240], [0, 14])] },
+    mid: {
+      period: 1400,
+      makers: [m('crane', [110, 150], [140, 180], [80, 200], 1), m('container', [50, 100], [18, 44], [4, 20], 3)],
+    },
+    ground: '#6e7370',
+  },
+  coast: {
+    far: {
+      period: 1700,
+      water: 44,
+      makers: [m('none', [200, 500], [0, 0], [0, 0], 1), m('condo', [36, 60], [70, 160], [4, 30], 2)],
+    },
+    mid: { period: 900, makers: [m('palm', [60, 80], [120, 175], [90, 220])] },
+    ground: '#cdb98b',
+  },
+  suburb: {
+    far: { period: 1600, ridge: { base: 20, amp: 22 } },
+    mid: {
+      period: 1300,
+      makers: [m('house', [110, 150], [40, 55], [20, 50], 3), m('palm', [60, 80], [110, 150], [10, 40], 1)],
+    },
+    ground: '#6e8c4d',
+  },
+  atlanta: {
+    far: {
+      period: 1700,
+      makers: [m('none', [200, 500], [0, 0], [0, 0], 1), m('tower', [40, 85], [100, 250], [0, 10], 3)],
+    },
+    mid: { period: 1000, makers: [m('pine', [36, 56], [90, 150], [0, 18])] },
+    ground: '#5f7b46',
+  },
+  workshop: {
+    far: { period: 1800, ridge: { base: 26, amp: 50 } },
+    mid: {
+      period: 1500,
+      makers: [m('shed', [170, 210], [65, 80], [260, 500], 1), m('tree', [60, 80], [80, 110], [30, 120], 2)],
+    },
+    ground: '#6d7b4a',
+  },
+  open: {
+    far: { period: 2200, ridge: { base: 10, amp: 22 } },
+    mid: {
+      period: 600,
+      rail: true,
+      makers: [m('post', [4, 5], [26, 28], [46, 50], 6), m('tree', [60, 90], [80, 120], [120, 300], 1)],
+    },
+    ground: '#7f8b4c',
+  },
+};
+
+interface Item {
+  x: number;
+  k: Kind;
+  w: number;
+  h: number;
+  v: number;
+}
+interface Layer {
+  spec: LayerSpec;
+  items: Item[];
+  ph: [number, number, number];
+  maxH: number;
+}
+
+function buildLayer(spec: LayerSpec, rand: () => number): Layer {
+  const items: Item[] = [];
+  const makers = spec.makers ?? [];
+  const total = makers.reduce((t, mk) => t + (mk.weight ?? 1), 0);
+  const between = (r: [number, number]) => r[0] + (r[1] - r[0]) * rand();
+  let x = between([0, 40]);
+  while (makers.length) {
+    let pick = rand() * total;
+    const mk = makers.find((c) => (pick -= c.weight ?? 1) < 0) ?? makers[0];
+    const w = between(mk.w);
+    if (x + w > spec.period) break;
+    items.push({ x, k: mk.k, w, h: between(mk.h), v: rand() });
+    x += w + between(mk.gap);
+  }
+  const ridgeTop = spec.ridge ? spec.ridge.base + spec.ridge.amp : 0;
+  const maxH = Math.max(ridgeTop, ...items.map((i) => i.h * 1.6), 40) + (spec.water ?? 0);
+  return { spec, items, ph: [rand() * 6, rand() * 6, rand() * 6], maxH };
+}
+
+const cache = new Map<Scene, { far: Layer; mid: Layer; ground: RGB }>();
+function theme(scene: Scene) {
+  let t = cache.get(scene);
+  if (!t) {
+    const rand = seeded(hash(scene));
+    const spec = THEMES[scene];
+    t = { far: buildLayer(spec.far, rand), mid: buildLayer(spec.mid, rand), ground: hex(spec.ground) };
+    cache.set(scene, t);
+  }
+  return t;
+}
+
+// ---- Silhouette primitives -------------------------------------------------
+
+type Ctx = CanvasRenderingContext2D;
+
+function poly(ctx: Ctx, pts: number[]) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function spikes(ctx: Ctx, cx: number, y: number, w: number, h: number) {
+  for (let j = -3; j <= 3; j++) {
+    const tipX = cx + (j * w) / 7;
+    const tipY = y - h * (1 - Math.abs(j) * 0.16);
+    poly(ctx, [cx - 3, y, tipX, tipY, cx + 3, y]);
+  }
+}
+
+function drawItem(ctx: Ctx, it: Item, x: number, y: number, s: number, color: string, light: string) {
+  const w = it.w * s;
+  const h = it.h * s;
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  switch (it.k) {
+    case 'block':
+      ctx.fillRect(x, y - h, w, h);
+      ctx.fillRect(x - 2 * s, y - h - 4 * s, w + 4 * s, 4 * s);
+      break;
+    case 'dome': {
+      ctx.fillRect(x, y - h, w, h);
+      const r = w * 0.32;
+      ctx.fillRect(x + w / 2 - r, y - h - 8 * s, r * 2, 8 * s);
+      ctx.beginPath();
+      ctx.arc(x + w / 2, y - h - 8 * s, r, Math.PI, 0);
+      ctx.fill();
+      ctx.fillRect(x + w / 2 - 3 * s, y - h - 8 * s - r - 10 * s, 6 * s, 12 * s);
+      break;
+    }
+    case 'bell':
+      ctx.fillRect(x, y - h, w, h);
+      ctx.fillRect(x - 3 * s, y - h * 0.72, w + 6 * s, 4 * s);
+      ctx.beginPath();
+      ctx.arc(x + w / 2, y - h, w / 2, Math.PI, 0);
+      ctx.fill();
+      ctx.fillRect(x + w / 2 - 1.5 * s, y - h - w / 2 - 12 * s, 3 * s, 14 * s);
+      break;
+    case 'tree':
+      ctx.fillRect(x + w / 2 - 3 * s, y - h * 0.45, 6 * s, h * 0.45);
+      for (const [cx, cy] of [[0.35, 0.6], [0.65, 0.62], [0.5, 0.8]]) {
+        ctx.beginPath();
+        ctx.arc(x + w * cx, y - h * cy, w * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    case 'factory': {
+      ctx.fillRect(x, y - h, w, h);
+      const tooth = 30 * s;
+      for (let tx = x; tx + tooth <= x + w; tx += tooth) poly(ctx, [tx, y - h, tx + tooth, y - h - 18 * s, tx + tooth, y - h]);
+      break;
+    }
+    case 'stack':
+      ctx.fillRect(x, y - h, w, h);
+      ctx.fillRect(x - 2 * s, y - h, w + 4 * s, 5 * s);
+      break;
+    case 'agave':
+      spikes(ctx, x + w / 2, y, w, h);
+      break;
+    case 'mesa':
+      poly(ctx, [x, y, x + w * 0.14, y - h, x + w * 0.86, y - h, x + w, y]);
+      break;
+    case 'yucca':
+      ctx.fillRect(x + w / 2 - 2.5 * s, y - h * 0.62, 5 * s, h * 0.62);
+      spikes(ctx, x + w / 2, y - h * 0.6, w, h * 0.4);
+      break;
+    case 'scrub':
+      ctx.beginPath();
+      ctx.ellipse(x + w / 2, y, w / 2, h, 0, Math.PI, 0);
+      ctx.fill();
+      break;
+    case 'tower':
+    case 'condo': {
+      ctx.fillRect(x, y - h, w, h);
+      if (it.k === 'condo') {
+        ctx.fillRect(x - 2 * s, y - h - 3 * s, w + 4 * s, 3 * s);
+        break;
+      }
+      if (it.v > 0.82) poly(ctx, [x, y - h, x + w / 2, y - h - w * 0.6, x + w, y - h]);
+      else if (it.v > 0.6) ctx.fillRect(x + w / 2 - 1.5 * s, y - h - h * 0.22, 3 * s, h * 0.22);
+      else if (it.v > 0.35) {
+        ctx.fillRect(x + w * 0.15, y - h - 14 * s, w * 0.7, 14 * s);
+        ctx.fillRect(x + w * 0.3, y - h - 26 * s, w * 0.4, 12 * s);
+      }
+      break;
+    }
+    case 'brownstone':
+      ctx.fillRect(x, y - h, w, h);
+      ctx.fillRect(x - 2 * s, y - h - 5 * s, w + 4 * s, 5 * s);
+      if (it.v > 0.55) {
+        const tx = x + w * 0.3;
+        const top = y - h - 5 * s;
+        ctx.fillRect(tx + 3 * s, top - 14 * s, 2.5 * s, 14 * s);
+        ctx.fillRect(tx + 19 * s, top - 14 * s, 2.5 * s, 14 * s);
+        ctx.fillRect(tx, top - 34 * s, 25 * s, 20 * s);
+        poly(ctx, [tx - 2 * s, top - 34 * s, tx + 12.5 * s, top - 44 * s, tx + 27 * s, top - 34 * s]);
+      }
+      break;
+    case 'crane': {
+      const mast = x + w * 0.3;
+      ctx.fillRect(mast, y - h, 8 * s, h);
+      ctx.fillRect(mast - w * 0.25, y - h, w, 7 * s);
+      ctx.fillRect(mast - w * 0.25, y - h + 7 * s, 14 * s, 12 * s);
+      ctx.lineWidth = 1.5 * s;
+      ctx.beginPath();
+      ctx.moveTo(mast + w * 0.62, y - h + 7 * s);
+      ctx.lineTo(mast + w * 0.62, y - h * 0.45);
+      ctx.stroke();
+      ctx.fillRect(mast + w * 0.62 - 5 * s, y - h * 0.45, 10 * s, 6 * s);
+      break;
+    }
+    case 'container':
+      ctx.fillRect(x, y - h, w, h);
+      ctx.fillStyle = light;
+      ctx.fillRect(x, y - h / 2, w, 1.5 * s);
+      break;
+    case 'palm': {
+      const topX = x + w * (0.35 + it.v * 0.3);
+      const topY = y - h;
+      ctx.lineWidth = 6 * s;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x + w / 2, y);
+      ctx.quadraticCurveTo(x + w / 2, y - h * 0.5, topX, topY);
+      ctx.stroke();
+      ctx.lineWidth = 4 * s;
+      for (let f = 0; f < 7; f++) {
+        const a = -Math.PI + (f / 6) * Math.PI;
+        const len = (30 + (f % 2) * 8) * s;
+        ctx.beginPath();
+        ctx.moveTo(topX, topY);
+        ctx.quadraticCurveTo(
+          topX + Math.cos(a) * len * 0.6,
+          topY + Math.sin(a) * len * 0.6 - 10 * s,
+          topX + Math.cos(a) * len,
+          topY + Math.sin(a) * len * 0.3 + 14 * s,
+        );
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'house': {
+      ctx.fillRect(x, y - h, w, h);
+      poly(ctx, [x - 6 * s, y - h, x + w / 2, y - h - 30 * s, x + w + 6 * s, y - h]);
+      ctx.fillStyle = light;
+      ctx.fillRect(x + w * 0.18, y - h * 0.62, 14 * s, 12 * s);
+      ctx.fillRect(x + w * 0.62, y - h * 0.62, 14 * s, 12 * s);
+      break;
+    }
+    case 'pine':
+      ctx.fillRect(x + w / 2 - 3 * s, y - h * 0.25, 6 * s, h * 0.25);
+      for (let t = 0; t < 3; t++) {
+        const base = y - h * 0.2 - t * h * 0.24;
+        const half = (w / 2) * (1 - t * 0.22);
+        poly(ctx, [x + w / 2 - half, base, x + w / 2, base - h * 0.42, x + w / 2 + half, base]);
+      }
+      break;
+    case 'shed': {
+      ctx.fillRect(x, y - h, w, h);
+      poly(ctx, [x - 8 * s, y - h, x + w / 2, y - h - 32 * s, x + w + 8 * s, y - h]);
+      ctx.fillStyle = light;
+      ctx.fillRect(x + w * 0.22, y - h * 0.72, w * 0.56, h * 0.72);
+      ctx.fillStyle = color;
+      for (let r = 1; r < 6; r++) ctx.fillRect(x + w * 0.22, y - h * 0.72 + (r * h * 0.72) / 6, w * 0.56, 1.5 * s);
+      break;
+    }
+    case 'post':
+      ctx.fillRect(x, y - h, w, h);
+      break;
+    case 'none':
+      break;
+  }
+}
+
+function drawLayer(
+  ctx: Ctx,
+  layer: Layer,
+  W: number,
+  baseY: number,
+  s: number,
+  offset: number,
+  sink: number,
+  color: string,
+  light: string,
+  water: string,
+) {
+  const { spec, items, ph, maxH } = layer;
+  const drop = sink * maxH * s * 1.05;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, W, baseY);
+  ctx.clip();
+
+  let y = baseY;
+  if (spec.water) {
+    const wh = spec.water * s;
+    ctx.globalAlpha = 1 - sink;
+    ctx.fillStyle = water;
+    ctx.fillRect(0, baseY - wh, W, wh);
+    ctx.globalAlpha = 1;
+    y = baseY - wh;
+  }
+  y += drop;
+
+  if (spec.ridge) {
+    const { base, amp } = spec.ridge;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, baseY + drop);
+    for (let sx = 0; sx <= W + 8; sx += 8) {
+      const wx = (sx + offset) / s;
+      const n = 0.5 + 0.28 * Math.sin(wx * 0.004 + ph[0]) + 0.14 * Math.sin(wx * 0.011 + ph[1]) + 0.08 * Math.sin(wx * 0.027 + ph[2]);
+      ctx.lineTo(sx, y - (base + amp * n) * s);
+    }
+    ctx.lineTo(W, baseY + drop);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  if (spec.rail) {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, y - 20 * s, W, 2.5 * s);
+    ctx.fillRect(0, y - 11 * s, W, 2.5 * s);
+  }
+
+  const P = spec.period * s;
+  const first = Math.floor(offset / P) - 1;
+  const last = Math.floor((offset + W) / P) + 1;
+  for (let t = first; t <= last; t++) {
+    for (const it of items) {
+      const x = it.x * s + t * P - offset;
+      if (x > W + 60 * s || x + it.w * s < -60 * s) continue;
+      drawItem(ctx, it, x, y, s, color, light);
+    }
+  }
+  ctx.restore();
+}
+
+function drawCar(ctx: Ctx, x: number, ground: number, s: number, angle: number, glass: string) {
+  const L = 132 * s;
+  const r = 13 * s;
+  const sill = ground - r - 2 * s;
+
+  ctx.fillStyle = 'rgb(0 0 0 / 0.25)';
+  ctx.beginPath();
+  ctx.ellipse(x + L / 2, ground + 1 * s, L * 0.52, 5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = rgb(CAR);
+  ctx.beginPath();
+  ctx.moveTo(x + 4 * s, sill);
+  ctx.lineTo(x + 2 * s, sill - 20 * s);
+  ctx.lineTo(x + 30 * s, sill - 22 * s);
+  ctx.lineTo(x + 46 * s, sill - 40 * s);
+  ctx.lineTo(x + 86 * s, sill - 40 * s);
+  ctx.lineTo(x + 104 * s, sill - 22 * s);
+  ctx.lineTo(x + L - 4 * s, sill - 17 * s);
+  ctx.lineTo(x + L - 1 * s, sill - 4 * s);
+  ctx.closePath();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 4 * s;
+  ctx.strokeStyle = rgb(CAR);
+  ctx.stroke();
+  ctx.fill();
+
+  ctx.fillStyle = glass;
+  poly(ctx, [x + 36 * s, sill - 22 * s, x + 49 * s, sill - 36 * s, x + 64 * s, sill - 36 * s, x + 64 * s, sill - 22 * s]);
+  poly(ctx, [x + 68 * s, sill - 22 * s, x + 68 * s, sill - 36 * s, x + 84 * s, sill - 36 * s, x + 98 * s, sill - 22 * s]);
+
+  ctx.fillStyle = '#ffe3a1';
+  ctx.fillRect(x + L - 7 * s, sill - 15 * s, 5 * s, 5 * s);
+  ctx.fillStyle = '#ff5a4f';
+  ctx.fillRect(x + 2 * s, sill - 17 * s, 4 * s, 6 * s);
+
+  for (const cx of [x + 28 * s, x + L - 30 * s]) {
+    const cy = ground - r;
+    ctx.fillStyle = '#1f2225';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#a8afb3';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#1f2225';
+    ctx.lineWidth = 1.6 * s;
+    for (let k = 0; k < 5; k++) {
+      const a = angle + (k * Math.PI * 2) / 5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(a) * r * 0.45, cy + Math.sin(a) * r * 0.45);
+      ctx.stroke();
+    }
+  }
+}
+
+export function createScene(canvas: HTMLCanvasElement, scenes: Scene[]) {
+  const ctx = canvas.getContext('2d')!;
+  let W = 0;
+  let H = 0;
+  const last = scenes.length - 1;
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = canvas.clientWidth;
+    H = canvas.clientHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  /** `p` is the eased route position (0 = first segment); `camX` is the camera in px. */
+  function draw(p: number, camX: number) {
+    const s = clamp(H / 820, 0.6, 1.25) * (W < 600 ? 0.85 : 1);
+    const horizon = H * HORIZON;
+    const roadTop = H * ROAD_TOP;
+
+    // Sky and sun follow the time of day across the whole route.
+    const t = clamp(p / Math.max(last, 1), 0, 1) * (SKY.length - 1);
+    const k = Math.min(Math.floor(t), SKY.length - 2);
+    const f = t - k;
+    const top = mix(SKY[k].top, SKY[k + 1].top, f);
+    const bottom = mix(SKY[k].bottom, SKY[k + 1].bottom, f);
+    const sun = mix(SKY[k].sun, SKY[k + 1].sun, f);
+
+    const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+    sky.addColorStop(0, rgb(top));
+    sky.addColorStop(1, rgb(bottom));
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, horizon);
+
+    const day = t / (SKY.length - 1);
+    const sunX = W * 0.8;
+    const sunY = horizon - horizon * (0.12 + 0.5 * Math.sin(Math.PI * clamp(day * 0.9 + 0.05, 0, 1)));
+    const glow = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, 120 * s);
+    glow.addColorStop(0, rgb(sun, 0.55));
+    glow.addColorStop(1, rgb(sun, 0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(sunX - 120 * s, sunY - 120 * s, 240 * s, 240 * s);
+    ctx.fillStyle = rgb(sun);
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 30 * s, 0, Math.PI * 2);
+    ctx.fill();
+
+    // A few slow clouds.
+    ctx.fillStyle = rgb([255, 255, 255], 0.45);
+    for (let c = 0; c < 4; c++) {
+      const span = W + 400 * s;
+      const cx = ((((c * 523 - camX * 0.05) % span) + span) % span) - 200 * s;
+      const cy = horizon * (0.18 + 0.12 * (c % 3));
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 70 * s, 14 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 40 * s, cy - 8 * s, 44 * s, 14 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Scenery: the current theme sinks below the horizon, then the next one rises.
+    const a = clamp(Math.floor(p), 0, last);
+    const b = Math.min(a + 1, last);
+    const g = p - a;
+    let current = scenes[a];
+    let sink = 0;
+    if (scenes[a] !== scenes[b]) {
+      if (g < 0.5) sink = smooth(0.22, 0.5, g);
+      else {
+        current = scenes[b];
+        sink = 1 - smooth(0.5, 0.78, g);
+      }
+    }
+    const th = theme(current);
+    const farColor = rgb(mix(bottom, FAR_BASE, 0.5));
+    const midColor = rgb(mix(bottom, MID_BASE, 0.82));
+    const light = rgb(mix(bottom, [255, 244, 214], 0.5));
+    const water = rgb(mix(mix(top, bottom, 0.55), WATER, 0.35));
+    drawLayer(ctx, th.far, W, horizon, s, camX * 0.12, sink, farColor, light, water);
+    drawLayer(ctx, th.mid, W, horizon, s, camX * 0.45, sink, midColor, light, water);
+
+    // Verge, guardrail, road.
+    const groundColor = mix(theme(scenes[a]).ground, theme(scenes[b]).ground, smooth(0.3, 0.7, g));
+    ctx.fillStyle = rgb(mix(groundColor, bottom, 0.12));
+    ctx.fillRect(0, horizon, W, roadTop - horizon);
+
+    ctx.fillStyle = '#b9c0c4';
+    ctx.fillRect(0, roadTop - 10 * s, W, 4 * s);
+    const postGap = 60 * s;
+    for (let x = -((camX % postGap) + postGap) % postGap; x < W; x += postGap) ctx.fillRect(x, roadTop - 10 * s, 3 * s, 10 * s);
+
+    ctx.fillStyle = rgb(ASPHALT);
+    ctx.fillRect(0, roadTop, W, H - roadTop);
+    const roadH = H - roadTop;
+    ctx.fillStyle = '#e8e9e3';
+    ctx.fillRect(0, roadTop + 5 * s, W, 3 * s);
+    const dash = 44 * s;
+    const gap = 56 * s;
+    const laneY = roadTop + roadH * 0.42;
+    for (let x = -(camX % (dash + gap)); x < W; x += dash + gap) ctx.fillRect(x, laneY, dash, 3 * s);
+
+    const glass = rgb(mix(bottom, [220, 235, 245], 0.6));
+    drawCar(ctx, W * 0.2, roadTop + roadH * 0.66, s, camX / (13 * s), glass);
+  }
+
+  resize();
+  return { resize, draw };
+}

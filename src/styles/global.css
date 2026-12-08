@@ -1,0 +1,93 @@
+/* Highway sign palette. Colors carry meaning, as on a real road:
+   green = career stops, brown = side projects, orange = work zone (what's next),
+   amber LED = changing numbers. */
+:root {
+  --sign-green: #00673e;
+  --sign-white: #f5f7f2;
+  --sign-brown: #6b4226;
+  --work-orange: #f28c1e;
+  --work-ink: #000000;
+  --led: #ffb000;
+  --led-dim: #b97f00;
+  --vms-housing: #2c3034;
+  --post-dark: #7d858a;
+  --post-light: #c3c9cc;
+
+  --paper: #ffffff;
+  --ink: #15201a;
+  --muted: #4b5a52;
+  --rule: #d3dcd6;
+  --link: #00673e;
+
+  --font: 'Overpass Variable', system-ui, sans-serif;
+  --font-led: 'Overpass Mono', ui-monospace, monospace;
+
+  --sign-w: min(560px, calc(100vw - 32px));
+  --sign-top: 76px;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0f1c16;
+    --ink: #e4ece7;
+    --muted: #a6b4ac;
+    --rule: #2a3b33;
+    --link: #7fd3a8;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.5;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--led);
+  outline-offset: 3px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip {
+  position: absolute;
+  left: 16px;
+  top: -60px;
+  z-index: 50;
+  background: var(--sign-white);
+  color: var(--sign-green);
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-weight: 700;
+}
+.skip:focus {
+  top: 12px;
+}
