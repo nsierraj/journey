@@ -22,6 +22,9 @@ export function startDrive() {
   const boards = segs.filter((s) => s.dataset.type === 'vms');
   const N = segs.length;
   const scenes = segs.map((s) => s.dataset.scene as Scene);
+  // Message boards and project signs have no rail marker; they light up the stop before them.
+  const railOf: number[] = [];
+  segs.forEach((s, i) => railOf.push(s.dataset.type === 'vms' || s.dataset.type === 'project' ? railOf[i - 1] : i));
 
   // HUD: months on the road at each segment, and the skills picked up at each one.
   const months = segs.map((s) => Number(s.dataset.months ?? 0));
@@ -138,7 +141,7 @@ export function startDrive() {
     if (near !== current) {
       current = near;
       railLinks.forEach((a) => {
-        const on = Number(a.dataset.rail) === near || (Number(a.dataset.rail) === near - 1 && segs[near]?.dataset.type === 'vms');
+        const on = Number(a.dataset.rail) === railOf[near];
         if (on) a.setAttribute('aria-current', 'step');
         else a.removeAttribute('aria-current');
       });

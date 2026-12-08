@@ -56,7 +56,7 @@ const CAR = hex('#b5302a');
 type Kind =
   | 'none' | 'block' | 'dome' | 'bell' | 'tree' | 'factory' | 'stack' | 'agave' | 'mesa'
   | 'yucca' | 'scrub' | 'tower' | 'brownstone' | 'crane' | 'container' | 'condo' | 'palm'
-  | 'house' | 'pine' | 'shed' | 'post';
+  | 'house' | 'pine' | 'shed' | 'post' | 'arcade' | 'newsstand';
 
 interface Maker {
   k: Kind;
@@ -158,7 +158,12 @@ const THEMES: Record<Scene, ThemeSpec> = {
     far: { period: 1800, ridge: { base: 26, amp: 50 } },
     mid: {
       period: 1500,
-      makers: [m('shed', [170, 210], [65, 80], [260, 500], 1), m('tree', [60, 80], [80, 110], [30, 120], 2)],
+      makers: [
+        m('shed', [170, 210], [65, 80], [120, 300], 1),
+        m('arcade', [50, 58], [88, 100], [24, 90], 1.5),
+        m('newsstand', [64, 80], [46, 54], [40, 140], 1),
+        m('tree', [60, 80], [80, 110], [30, 120], 1.5),
+      ],
     },
     ground: '#6d7b4a',
   },
@@ -393,6 +398,27 @@ function drawItem(ctx: Ctx, it: Item, x: number, y: number, s: number, color: st
       ctx.fillRect(x + w * 0.22, y - h * 0.72, w * 0.56, h * 0.72);
       ctx.fillStyle = color;
       for (let r = 1; r < 6; r++) ctx.fillRect(x + w * 0.22, y - h * 0.72 + (r * h * 0.72) / 6, w * 0.56, 1.5 * s);
+      break;
+    }
+    case 'arcade': {
+      // A cabinet from the front: lit marquee, a big lit screen, the control
+      // panel shelf with two buttons, then the base.
+      ctx.fillRect(x, y - h, w, h);
+      ctx.fillRect(x - 3 * s, y - h - 6 * s, w + 6 * s, 16 * s);
+      ctx.fillRect(x - 6 * s, y - h * 0.42, w + 12 * s, 9 * s);
+      ctx.fillStyle = light;
+      ctx.fillRect(x + 3 * s, y - h - 2 * s, w - 6 * s, 8 * s);
+      ctx.fillRect(x + 7 * s, y - h + 18 * s, w - 14 * s, h * 0.3);
+      ctx.fillRect(x + w * 0.3, y - h * 0.42 + 2 * s, 5 * s, 4 * s);
+      ctx.fillRect(x + w * 0.6, y - h * 0.42 + 2 * s, 5 * s, 4 * s);
+      break;
+    }
+    case 'newsstand': {
+      // A kiosk with a striped awning and a lit rack of papers.
+      ctx.fillRect(x, y - h, w, h);
+      poly(ctx, [x - 8 * s, y - h, x + 6 * s, y - h - 14 * s, x + w - 6 * s, y - h - 14 * s, x + w + 8 * s, y - h]);
+      ctx.fillStyle = light;
+      for (let r = 0; r < 3; r++) ctx.fillRect(x + 8 * s, y - h + 10 * s + r * 11 * s, w - 16 * s, 5 * s);
       break;
     }
     case 'post':

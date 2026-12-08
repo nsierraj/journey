@@ -58,6 +58,17 @@ export interface Stop {
   clockNote?: string;
 }
 
+/** A side project, shown as its own roadside sign after the workshop. Facts come from the project's repo. */
+export interface Project {
+  id: string;
+  name: string;
+  /** When it started, e.g. "Nov 2026" or "Since Aug 2026". */
+  date: string;
+  blurb: string;
+  tech: string[];
+  links: Link[];
+}
+
 export const profile = {
   name: 'Amado Sierra',
   title: 'Director of Software Engineering',
@@ -224,12 +235,7 @@ export const stops: Stop[] = [
     id: 'workshop',
     place: 'Workshop',
     role: 'Things I build and write on my own time',
-    links: [
-      { label: 'Blog', href: 'https://nsierraj.github.io', note: 'Notes on platforms, ITSM and AI at work' },
-      { label: 'Project Hop', href: 'https://nsierraj.github.io/project-hop/', note: 'A browser game' },
-      { label: '1024', href: 'https://nsierraj.github.io/1024-game/', note: 'A sliding-tile puzzle' },
-      { label: 'This site', href: 'https://github.com/nsierraj/journey', note: 'Built with Astro' },
-    ],
+    links: [{ label: 'GitHub', href: 'https://github.com/nsierraj', note: 'Code for everything down this road' }],
     scene: 'workshop',
     sign: 'recreation',
     clockNote: 'Nights and weekends. Off the clock.',
@@ -247,6 +253,48 @@ export const stops: Stop[] = [
     scene: 'open',
     sign: 'construction',
     clockNote: 'Clock paused. Your move.',
+  },
+];
+
+/** Newest first, in driving order after the workshop sign. */
+export const projects: Project[] = [
+  {
+    id: 'journey',
+    name: 'This site',
+    date: 'Dec 2026',
+    blurb: 'A scroll-driven drive along my career route, from León to Atlanta.',
+    tech: ['Astro', 'TypeScript', 'Canvas'],
+    links: [{ label: 'Code', href: 'https://github.com/nsierraj/journey' }],
+  },
+  {
+    id: 'project-hop',
+    name: 'Project Hop',
+    date: 'Nov 2026',
+    blurb: 'A road-and-river crossing game for the browser. Works offline, with no accounts and no tracking.',
+    tech: ['TypeScript', 'Vite', 'PWA'],
+    links: [
+      { label: 'Play', href: 'https://nsierraj.github.io/project-hop/' },
+      { label: 'Code', href: 'https://github.com/nsierraj/project-hop' },
+    ],
+  },
+  {
+    id: '1024',
+    name: '1024',
+    date: 'Oct 2026',
+    blurb: 'A sliding-tile puzzle, built spec first to WCAG 2.2 AA. Works offline, with no tracking.',
+    tech: ['JavaScript', 'HTML', 'CSS'],
+    links: [
+      { label: 'Play', href: 'https://nsierraj.github.io/1024-game/' },
+      { label: 'Code', href: 'https://github.com/nsierraj/1024-game' },
+    ],
+  },
+  {
+    id: 'blog',
+    name: 'Blog',
+    date: 'Since Aug 2026',
+    blurb: 'Notes on platforms, ITSM and AI at work.',
+    tech: ['Jekyll', 'GitHub Pages'],
+    links: [{ label: 'Read', href: 'https://nsierraj.github.io' }],
   },
 ];
 
@@ -271,17 +319,20 @@ export const skills: { area: string; items: string }[] = [
   { area: 'Languages', items: 'English (fluent), Spanish (native)' },
 ];
 
-/** The scroll route: one segment per stop, plus a message board after any stop with counters. */
+/** The scroll route: one segment per stop, a message board after any stop with counters,
+ *  and a sign per side project after the workshop. */
 export type Segment =
   | { type: 'title'; scene: Scene }
   | { type: 'stop'; stop: Stop; scene: Scene }
-  | { type: 'vms'; stop: Stop; scene: Scene };
+  | { type: 'vms'; stop: Stop; scene: Scene }
+  | { type: 'project'; project: Project; scene: Scene };
 
 export const route: Segment[] = [
   { type: 'title', scene: 'colonial' },
   ...stops.flatMap((stop): Segment[] => [
     { type: 'stop', stop, scene: stop.scene },
     ...(stop.counters ? [{ type: 'vms' as const, stop, scene: stop.scene }] : []),
+    ...(stop.id === 'workshop' ? projects.map((project) => ({ type: 'project' as const, project, scene: stop.scene })) : []),
   ]),
 ];
 
@@ -290,7 +341,7 @@ export const route: Segment[] = [
 // A dated stop's segment shows its start month; an undated stop (the move north,
 // the workshop, what's next) shows the end of the most recent dated stop, so the
 // clock runs while you drive away from a job and holds once the dated route ends.
-// Message boards sit between their neighbors.
+// Message boards and project signs sit between their neighbors.
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -315,7 +366,7 @@ export const segmentMonths: number[] = (() => {
   let lastEnd = 0;
   const anchors = route.map((seg): number | null => {
     if (seg.type === 'title') return 0;
-    if (seg.type === 'vms') return null;
+    if (seg.type === 'vms' || seg.type === 'project') return null;
     if (!seg.stop.dates) return lastEnd;
     const [from, to] = span(seg.stop.dates);
     lastEnd = to - clockStart;

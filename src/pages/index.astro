@@ -17,7 +17,10 @@ const railLabel = (i: number) => {
 };
 const anchor = (i: number) => {
   const seg = route[i];
-  return seg.type === 'title' ? 'start' : seg.type === 'vms' ? `${seg.stop.id}-board` : seg.stop.id;
+  if (seg.type === 'title') return 'start';
+  if (seg.type === 'vms') return `${seg.stop.id}-board`;
+  if (seg.type === 'project') return `project-${seg.project.id}`;
+  return seg.stop.id;
 };
 ---
 
@@ -79,10 +82,26 @@ const anchor = (i: number) => {
                   )}
                 </Sign>
               )}
+              {seg.type === 'project' && (
+                <Sign
+                  id={anchor(i)}
+                  as="h3"
+                  kind="recreation"
+                  compact
+                  place={seg.project.name}
+                  dates={seg.project.date}
+                  role={seg.project.blurb}
+                  tech={seg.project.tech}
+                  links={seg.project.links}
+                />
+              )}
               {seg.type === 'vms' && seg.stop.counters && (
                 <Vms id={anchor(i)} label={`${seg.stop.org}, ${seg.stop.role}: before and after`} counters={seg.stop.counters} />
               )}
-              <div class:list={['posts', { 'posts--mast': seg.type === 'vms' }]} aria-hidden="true">
+              <div
+                class:list={['posts', { 'posts--mast': seg.type === 'vms', 'posts--compact': seg.type === 'project' }]}
+                aria-hidden="true"
+              >
                 <i />
                 {seg.type !== 'vms' && <i />}
               </div>
@@ -98,7 +117,7 @@ const anchor = (i: number) => {
     <ol>
       {
         route.map((seg, i) =>
-          seg.type === 'vms' ? null : (
+          seg.type === 'vms' || seg.type === 'project' ? null : (
             <li>
               <a href={`#${anchor(i)}`} data-rail={i}>
                 {railLabel(i)}
@@ -254,6 +273,14 @@ const anchor = (i: number) => {
   .posts i {
     width: 12px;
     background: linear-gradient(90deg, var(--post-light) 0 4px, var(--post-dark) 4px 8px, #5d6468 8px);
+  }
+
+  /* Percentage padding is measured against the segment, not the sign, so the narrower
+     project signs center their two posts with a fixed gap instead. */
+  :global(html.drive) .posts--compact {
+    justify-content: center;
+    gap: 40px;
+    padding: 0;
   }
 
   :global(html.drive) .posts--mast {

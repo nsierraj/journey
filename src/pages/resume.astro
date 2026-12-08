@@ -1,11 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
-import { certifications, education, profile, skills, stops } from '../data/journey';
+import { certifications, education, profile, projects, skills, stops } from '../data/journey';
 import { url } from '../lib/url';
 
 // Résumé order is newest first; the drive is oldest first. Same data either way.
 const roles = stops.filter((s) => s.org && s.sign !== 'construction').reverse();
-const projects = stops.find((s) => s.id === 'workshop')?.links ?? [];
 const linkedinLabel = profile.linkedin.replace(/^https:\/\/(www\.)?/, '');
 const githubLabel = profile.github.replace(/^https:\/\//, '');
 ---
@@ -106,8 +105,8 @@ const githubLabel = profile.github.replace(/^https:\/\//, '');
         {
           projects.map((p) => (
             <li>
-              <a href={p.href}>{p.label}</a>
-              {p.note && <span class="note">{p.note}</span>}
+              <a href={p.links[0].href}>{p.name}</a>
+              <span class="note">{p.blurb}</span>
             </li>
           ))
         }
