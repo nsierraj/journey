@@ -14,12 +14,30 @@ interface Props {
   links?: Link[];
   /** Skills picked up here; read out to screen readers (the HUD backpack is decorative). */
   pack?: string[];
+  /** One italic line of story under the bullets. */
+  aside?: string;
+  /** The HUD clock's aside for this stop; the HUD is decorative, so it's read out here. */
+  clockNote?: string;
   /** The title sign uses an h1; every stop uses an h2. */
   as?: 'h1' | 'h2';
 }
 
-const { id, place, kind = 'guide', exit, arrow, org, role, dates, bullets, links, pack, as: Heading = 'h2' } =
-  Astro.props;
+const {
+  id,
+  place,
+  kind = 'guide',
+  exit,
+  arrow,
+  org,
+  role,
+  dates,
+  bullets,
+  links,
+  pack,
+  aside,
+  clockNote,
+  as: Heading = 'h2',
+} = Astro.props;
 ---
 
 <article class:list={['sign', `sign--${kind}`]} id={id} aria-labelledby={`${id}-name`}>
@@ -57,7 +75,9 @@ const { id, place, kind = 'guide', exit, arrow, org, role, dates, bullets, links
         </ul>
       )
     }
+    {aside && <p class="sign-aside">{aside}</p>}
     {pack && pack.length > 0 && <p class="sr-only">Picked up here: {pack.join(', ')}.</p>}
+    {clockNote && <p class="sr-only">On the clock: {clockNote}</p>}
     <slot />
   </div>
 </article>
@@ -188,6 +208,14 @@ const { id, place, kind = 'guide', exit, arrow, org, role, dates, bullets, links
     background: currentColor;
   }
 
+  .sign-aside {
+    margin: 12px 0 0;
+    font-size: 0.95rem;
+    font-style: italic;
+    line-height: 1.35;
+    opacity: 0.88;
+  }
+
   .sign-links {
     display: grid;
     gap: 10px;
@@ -233,6 +261,11 @@ const { id, place, kind = 'guide', exit, arrow, org, role, dates, bullets, links
 
     .sign-list li + li {
       margin-top: 4px;
+    }
+
+    .sign-aside {
+      margin-top: 8px;
+      font-size: 0.88rem;
     }
   }
 </style>

@@ -42,6 +42,7 @@ const anchor = (i: number) => {
               data-type={seg.type}
               data-months={segmentMonths[i]}
               data-pack={seg.type === 'stop' && seg.stop.pack ? JSON.stringify(seg.stop.pack) : undefined}
+              data-note={seg.type === 'stop' ? seg.stop.clockNote : undefined}
             >
               {seg.type === 'title' && (
                 <Sign id="start" as="h1" place={profile.name} org={profile.title} role={profile.focus}>
@@ -62,6 +63,8 @@ const anchor = (i: number) => {
                   bullets={seg.stop.bullets}
                   links={seg.stop.links}
                   pack={seg.stop.pack}
+                  aside={seg.stop.aside}
+                  clockNote={seg.stop.clockNote}
                 >
                   {seg.stop.sign === 'construction' && (
                     <p class="cta">

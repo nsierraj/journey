@@ -52,6 +52,10 @@ export interface Stop {
   short?: string;
   /** Skills picked up here, collected in the HUD backpack. Use only words already in this stop's bullets. */
   pack?: string[];
+  /** One line of story under the bullets. Restates facts already on the sign; never adds new ones. */
+  aside?: string;
+  /** A short aside shown next to the HUD clock while this stop is on screen. Keep it under ~36 characters. */
+  clockNote?: string;
 }
 
 export const profile = {
@@ -83,6 +87,8 @@ export const stops: Stop[] = [
     ],
     scene: 'colonial',
     pack: ['Computer networks'],
+    aside: 'Televisa’s first computer network? I installed it.',
+    clockNote: 'Starts in college, not at payday.',
   },
   {
     id: 'bajio',
@@ -98,6 +104,7 @@ export const stops: Stop[] = [
     ],
     scene: 'bajio',
     pack: ['JavaScript', 'PHP', 'C', 'HTML'],
+    aside: 'A help desk, then a bank login: platforms other people’s work ran on.',
   },
   {
     id: 'north',
@@ -106,6 +113,7 @@ export const stops: Stop[] = [
     scene: 'desert',
     arrow: 'up',
     short: 'North',
+    clockNote: 'Out in May, in in May. No gap.',
   },
   {
     id: 'nbcu',
@@ -120,6 +128,7 @@ export const stops: Stop[] = [
     ],
     scene: 'skyline',
     pack: ['C++', 'BMC Remedy'],
+    aside: 'First ITSM platform. Not the last.',
   },
   {
     id: 'ise',
@@ -136,6 +145,7 @@ export const stops: Stop[] = [
     ],
     scene: 'skyline',
     pack: ['ITSM', 'CMDB', 'ServiceNow'],
+    aside: 'Remedy in, ServiceNow from 2009. Same lane, new car.',
   },
   {
     id: 'directedge',
@@ -151,6 +161,7 @@ export const stops: Stop[] = [
     ],
     scene: 'harbor',
     pack: ['ITIL', 'Discovery'],
+    aside: 'Another CMDB, this time with Discovery doing the walking.',
   },
   {
     id: 'lennar-2015',
@@ -166,6 +177,7 @@ export const stops: Stop[] = [
     ],
     scene: 'coast',
     pack: ['Reusable subflows', 'Decision tables'],
+    aside: 'Joined the day the contract was signed. A team of one.',
   },
   {
     id: 'lennar-2016',
@@ -182,6 +194,7 @@ export const stops: Stop[] = [
     ],
     scene: 'suburb',
     pack: ['Asset tracking'],
+    aside: 'One person became fourteen.',
     counters: [{ label: 'ServiceNow team', before: '1 person', after: '14 people' }],
   },
   {
@@ -200,6 +213,7 @@ export const stops: Stop[] = [
     ],
     scene: 'atlanta',
     pack: ['DevOps', 'AWS', 'Azure', 'Backstage', 'GitHub Copilot', 'SageMaker', 'Bedrock', 'AgentCore', 'Claude Code'],
+    aside: 'The platform turned into the road other teams build on.',
     counters: [
       { label: 'Cloud environment setup', before: '2 weeks', after: 'hours' },
       { label: 'Deployments', before: 'ad hoc', after: '25–50 a week' },
@@ -218,6 +232,7 @@ export const stops: Stop[] = [
     ],
     scene: 'workshop',
     sign: 'recreation',
+    clockNote: 'Nights and weekends. Off the clock.',
     pack: ['Astro'],
   },
   {
@@ -231,6 +246,7 @@ export const stops: Stop[] = [
     ],
     scene: 'open',
     sign: 'construction',
+    clockNote: 'Clock paused. Your move.',
   },
 ];
 

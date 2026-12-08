@@ -29,6 +29,11 @@ export function startDrive() {
   const hudTime = document.querySelector<HTMLElement>('[data-hud-time]');
   const hudCount = document.querySelector<HTMLElement>('[data-hud-count]');
   const hudItems = document.querySelector<HTMLElement>('[data-hud-items]');
+  const notes = segs.map((s) => s.dataset.note ?? '');
+  const hudNote = document.querySelector<HTMLElement>('[data-hud-note]');
+  let shownNote: string | null = null;
+  const hudToast = document.querySelector<HTMLElement>('[data-hud-toast]');
+  let shownToast = -2;
   let shownMonth = -1;
   let shownCount = -1;
 
@@ -58,21 +63,41 @@ export function startDrive() {
       hudTime.textContent = `${Math.floor(m / 12)}y ${m % 12}m`;
     }
 
+    // A stop's clock aside shows while its sign is on screen.
+    const near = Math.round(p);
+    const note = Math.abs(p - near) < 0.4 ? notes[near] : '';
+    if (note !== shownNote && hudNote) {
+      shownNote = note;
+      hudNote.textContent = note;
+      hudNote.hidden = !note;
+    }
+
     // Same threshold as the message boards: a stop's items go in the bag as its sign arrives.
     const bag = packs.flatMap((items, j) => (p > j - 0.15 ? items : []));
     if (bag.length !== shownCount && hudCount && hudItems) {
-      const grew = bag.length > shownCount && shownCount >= 0;
-      const before = shownCount;
       shownCount = bag.length;
       hudCount.textContent = String(bag.length);
       hudItems.replaceChildren(
-        ...bag.slice(-3).map((name, k, last) => {
+        ...bag.slice(-3).map((name) => {
           const li = document.createElement('li');
           li.textContent = name;
-          if (grew && bag.length - last.length + k >= before) li.classList.add('is-new');
           return li;
         }),
       );
+    }
+
+    // ...and a toast names them while that sign is on screen.
+    const j = packs.findIndex((items, k) => items.length > 0 && p > k - 0.15 && p < k + 0.45);
+    if (j !== shownToast && hudToast) {
+      shownToast = j;
+      hudToast.hidden = j < 0;
+      if (j >= 0) {
+        hudToast.textContent = `+ ${packs[j].join(' · ')}`;
+        // Restart the pickup animation for each new stop.
+        hudToast.style.animation = 'none';
+        void hudToast.offsetWidth;
+        hudToast.style.animation = '';
+      }
     }
   }
 
