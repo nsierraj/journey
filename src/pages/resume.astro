@@ -16,7 +16,10 @@ const githubLabel = profile.github.replace(/^https:\/\//, '');
   </script>
   <div class="page">
     <nav class="actions" aria-label="Résumé actions">
-      <a href={url('')}>Back to the drive</a>
+      <span class="actions-links">
+        <a href={profile.blog}>← nsierraj.github.io</a>
+        <a href={url('')}>Back to the drive</a>
+      </span>
       <button type="button" id="print">Save as PDF</button>
     </nav>
 
@@ -132,6 +135,12 @@ const githubLabel = profile.github.replace(/^https:\/\//, '');
     align-items: center;
     gap: 12px;
     margin-bottom: 36px;
+  }
+
+  .actions-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
   }
 
   .actions a {
