@@ -4,6 +4,7 @@ import SiteHeader from '../components/SiteHeader.astro';
 import Sign from '../components/Sign.astro';
 import Vms from '../components/Vms.astro';
 import ContactDialog from '../components/ContactDialog.astro';
+import ResumeDialog from '../components/ResumeDialog.astro';
 import Hud from '../components/Hud.astro';
 import { profile, route, segmentMonths } from '../data/journey';
 import { url } from '../lib/url';
@@ -71,7 +72,9 @@ const anchor = (i: number) => {
                       <button type="button" data-contact-open>
                         Get in touch
                       </button>
-                      <a href={url('resume/')}>Read the résumé</a>
+                      <a href={url('resume/')} data-resume-open>
+                        Read the résumé
+                      </a>
                     </p>
                   )}
                 </Sign>
@@ -108,6 +111,7 @@ const anchor = (i: number) => {
   </nav>
 
   <ContactDialog />
+  <ResumeDialog />
 </Base>
 
 <script>

@@ -6,7 +6,8 @@ import { url } from '../lib/url';
 <header class="topbar">
   <a class="brand" href={url('')}>{profile.name}</a>
   <nav aria-label="Site">
-    <a href={url('resume/')}>Résumé</a>
+    <a href={url('resume/')} data-resume-open>Résumé</a>
+    <a class="wide-only" href={url('#workshop')} data-drive-to>Projects</a>
     <a class="wide-only" href={profile.blog}>Blog</a>
     <a class="wide-only" href={profile.github}>GitHub</a>
     <button type="button" data-contact-open>Contact</button>

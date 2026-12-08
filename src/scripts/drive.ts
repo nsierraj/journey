@@ -109,6 +109,13 @@ export function startDrive() {
     scene?.resize();
   }
 
+  /** The segment holding the element a hash like "#workshop" points at, or -1. */
+  function segIndex(hash: string) {
+    if (!hash) return -1;
+    const id = CSS.escape(decodeURIComponent(hash.slice(1)));
+    return segs.findIndex((s) => s.querySelector(`#${id}`));
+  }
+
   function scrollFor(i: number) {
     return journey!.offsetTop + i * step;
   }
@@ -176,6 +183,18 @@ export function startDrive() {
     }),
   );
 
+  // Other in-page links to a stop (the header's Projects chip) drive there too.
+  document.querySelectorAll<HTMLAnchorElement>('a[data-drive-to]').forEach((a) =>
+    a.addEventListener('click', (e) => {
+      if (!driving()) return;
+      const i = segIndex(a.hash);
+      if (i < 0) return;
+      e.preventDefault();
+      window.scrollTo({ top: scrollFor(i), behavior: 'smooth' });
+      history.replaceState(null, '', a.hash);
+    }),
+  );
+
   // Keyboard users: tabbing into a sign that is off screen drives to it.
   segs.forEach((seg, j) =>
     seg.addEventListener('focusin', () => {
@@ -204,9 +223,8 @@ export function startDrive() {
   // Honor a deep link like /journey/#lennar-2022. The browser's own jump to the
   // fragment happens after this script runs, so drive there once the page has loaded.
   const goToHash = () => {
-    if (!driving() || !location.hash) return;
-    const id = CSS.escape(decodeURIComponent(location.hash.slice(1)));
-    const target = segs.findIndex((s) => s.querySelector(`#${id}`));
+    if (!driving()) return;
+    const target = segIndex(location.hash);
     if (target >= 0) window.scrollTo({ top: scrollFor(target) });
   };
   if (document.readyState === 'complete') goToHash();

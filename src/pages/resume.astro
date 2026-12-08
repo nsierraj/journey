@@ -11,6 +11,10 @@ const githubLabel = profile.github.replace(/^https:\/\//, '');
 ---
 
 <Base title={`${profile.name}, résumé`} description={`Résumé of ${profile.name}, ${profile.title}. ${profile.focus}.`}>
+  <script is:inline>
+    // Shown inside the drive's résumé dialog: the dialog has its own buttons.
+    if (window.self !== window.top) document.documentElement.classList.add('embedded');
+  </script>
   <div class="page">
     <nav class="actions" aria-label="Résumé actions">
       <a href={url('')}>Back to the drive</a>
@@ -272,6 +276,10 @@ const githubLabel = profile.github.replace(/^https:\/\//, '');
 
   dd {
     margin: 0;
+  }
+
+  :global(html.embedded) .actions {
+    display: none;
   }
 
   @media print {
