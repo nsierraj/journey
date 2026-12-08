@@ -99,7 +99,7 @@ const THEMES: Record<Scene, ThemeSpec> = {
       ],
     },
     ground: '#8a7e4e',
-    vehicle: 'compact',
+    vehicle: 'beetle',
   },
   bajio: {
     far: { period: 1700, ridge: { base: 18, amp: 46 } },
@@ -112,7 +112,7 @@ const THEMES: Record<Scene, ThemeSpec> = {
       ],
     },
     ground: '#857c47',
-    vehicle: 'compact',
+    vehicle: 'beetle',
   },
   desert: {
     far: { period: 2000, makers: [m('mesa', [220, 420], [60, 130], [60, 220])] },
@@ -121,7 +121,7 @@ const THEMES: Record<Scene, ThemeSpec> = {
       makers: [m('yucca', [26, 34], [60, 95], [60, 180], 2), m('scrub', [30, 50], [10, 16], [20, 80], 3)],
     },
     ground: '#b89b68',
-    vehicle: 'pickup',
+    vehicle: 'plane',
     weather: 'haze',
   },
   skyline: {
@@ -138,7 +138,7 @@ const THEMES: Record<Scene, ThemeSpec> = {
       makers: [m('crane', [110, 150], [140, 180], [80, 200], 1), m('container', [50, 100], [18, 44], [4, 20], 3)],
     },
     ground: '#6e7370',
-    vehicle: 'cab',
+    vehicle: 'minivan',
   },
   coast: {
     far: {
@@ -148,7 +148,7 @@ const THEMES: Record<Scene, ThemeSpec> = {
     },
     mid: { period: 900, makers: [m('palm', [60, 80], [120, 175], [90, 220])] },
     ground: '#cdb98b',
-    vehicle: 'convertible',
+    vehicle: 'suv',
     weather: 'rain',
   },
   suburb: {
@@ -158,7 +158,7 @@ const THEMES: Record<Scene, ThemeSpec> = {
       makers: [m('house', [110, 150], [40, 55], [20, 50], 3), m('palm', [60, 80], [110, 150], [10, 40], 1)],
     },
     ground: '#6e8c4d',
-    vehicle: 'convertible',
+    vehicle: 'suv',
   },
   atlanta: {
     far: {
@@ -167,7 +167,7 @@ const THEMES: Record<Scene, ThemeSpec> = {
     },
     mid: { period: 1000, makers: [m('pine', [36, 56], [90, 150], [0, 18])] },
     ground: '#5f7b46',
-    vehicle: 'sedan',
+    vehicle: 'tesla',
   },
   workshop: {
     far: { period: 1800, ridge: { base: 26, amp: 50 } },
@@ -181,7 +181,7 @@ const THEMES: Record<Scene, ThemeSpec> = {
       ],
     },
     ground: '#6d7b4a',
-    vehicle: 'sedan',
+    vehicle: 'tesla',
   },
   open: {
     far: { period: 2200, ridge: { base: 10, amp: 22 } },
@@ -191,7 +191,7 @@ const THEMES: Record<Scene, ThemeSpec> = {
       makers: [m('post', [4, 5], [26, 28], [46, 50], 6), m('tree', [60, 90], [80, 120], [120, 300], 1)],
     },
     ground: '#7f8b4c',
-    vehicle: 'sedan',
+    vehicle: 'tesla',
   },
 };
 
@@ -519,16 +519,21 @@ function drawLayer(
 }
 
 // ---- Vehicles ----------------------------------------------------------------
-// One per era, all generic shapes. Each faces right, stands on `ground`, stays
-// within 136 px long and 72 px tall (design units) so the HUD row above the road
-// clears its roof. VEHICLE_LENGTH sizes the shadow under each one.
+// One per era, the cars Amado drove (shapes only, no badges). Each faces right and
+// stands on `ground`. Road vehicles stay within 136 px long and 72 px tall (design
+// units) so the HUD row above the road clears the roof; VEHICLE_LENGTH sizes the
+// shadow under each one. The plane takes off and lands with the scenery (see draw()).
 
-type Vehicle = 'compact' | 'pickup' | 'cab' | 'convertible' | 'sedan';
-type DrawVehicle = (ctx: Ctx, x: number, ground: number, s: number, frame: number, glass: string) => void;
+type Vehicle = 'beetle' | 'plane' | 'cab' | 'minivan' | 'suv' | 'tesla';
+/** `alt` is 0 on the road and 1 at cruising height; only the plane uses it. */
+type DrawVehicle = (ctx: Ctx, x: number, ground: number, s: number, frame: number, glass: string, alt?: number) => void;
 
-const VEHICLE_LENGTH: Record<Vehicle, number> = { sedan: 132, compact: 112, pickup: 134, cab: 132, convertible: 134 };
+const VEHICLE_LENGTH: Record<Vehicle, number> = { beetle: 112, plane: 160, cab: 132, minivan: 136, suv: 134, tesla: 134 };
 
 const WHEEL_R = 13;
+const BLACK = '#15171a';
+// A lighter edge along the top of a black body, so it reads against the dark asphalt.
+const RIM = '#6b737c';
 
 /** `frame` (0 or 1) alternates the hubcap bar so the wheels read as turning at low resolution. */
 function wheels(ctx: Ctx, xs: number[], ground: number, s: number, frame: number) {
@@ -565,6 +570,12 @@ function body(ctx: Ctx, color: string, s: number, pts: number[]) {
   ctx.fill();
 }
 
+/** A black body over a copy of itself in RIM, nudged up: the copy shows as a lit edge along the top. */
+function blackBody(ctx: Ctx, s: number, pts: number[]) {
+  body(ctx, RIM, s, pts.map((v, i) => (i % 2 ? v - 3 * s : v)));
+  body(ctx, BLACK, s, pts);
+}
+
 function lights(ctx: Ctx, x: number, L: number, y: number, s: number) {
   ctx.fillStyle = '#ffe3a1';
   ctx.fillRect(x + L - 7 * s, y, 5 * s, 5 * s);
@@ -575,58 +586,87 @@ function lights(ctx: Ctx, x: number, L: number, y: number, s: number) {
 const sill = (ground: number, s: number) => ground - WHEEL_R * s - 2 * s;
 
 const VEHICLES: Record<Vehicle, DrawVehicle> = {
-  // Today's car.
-  sedan(ctx, x, ground, s, frame, glass) {
-    const L = VEHICLE_LENGTH.sedan * s;
+  // León and the Bajío: a red Beetle. Its shape is the domed roof, the hood and
+  // engine lid sloping down to round fenders, and a running board between them.
+  beetle(ctx, x, ground, s, frame, glass) {
+    const L = VEHICLE_LENGTH.beetle * s;
     const y = sill(ground, s);
-    body(ctx, '#b5302a', s, [
-      x + 4 * s, y, x + 2 * s, y - 20 * s, x + 30 * s, y - 22 * s, x + 46 * s, y - 40 * s,
-      x + 86 * s, y - 40 * s, x + 104 * s, y - 22 * s, x + L - 4 * s, y - 17 * s, x + L - 1 * s, y - 4 * s,
-    ]);
-    ctx.fillStyle = glass;
-    poly(ctx, [x + 36 * s, y - 22 * s, x + 49 * s, y - 36 * s, x + 64 * s, y - 36 * s, x + 64 * s, y - 22 * s]);
-    poly(ctx, [x + 68 * s, y - 22 * s, x + 68 * s, y - 36 * s, x + 84 * s, y - 36 * s, x + 98 * s, y - 22 * s]);
-    lights(ctx, x, L, y - 15 * s, s);
-    wheels(ctx, [x + 28 * s, x + L - 30 * s], ground, s, frame);
-  },
-
-  // León and the Bajío: a small round two-door.
-  compact(ctx, x, ground, s, frame, glass) {
-    const L = VEHICLE_LENGTH.compact * s;
-    const y = sill(ground, s);
-    ctx.fillStyle = '#5b8fb9';
+    const red = '#c0352b';
+    const rear = x + 22 * s;
+    const front = x + L - 22 * s;
+    ctx.fillStyle = red;
+    // Dome: roof, sloping hood and engine lid.
     ctx.beginPath();
-    ctx.ellipse(x + L * 0.5, y - 6 * s, L * 0.47, 40 * s, 0, Math.PI, 0);
+    ctx.ellipse(x + 52 * s, y - 10 * s, 36 * s, 34 * s, 0, Math.PI, 0);
     ctx.fill();
-    ctx.fillRect(x + 2 * s, y - 14 * s, L - 4 * s, 14 * s);
+    poly(ctx, [x + 70 * s, y - 38 * s, x + 88 * s, y - 24 * s, x + L - 8 * s, y - 14 * s, x + L - 6 * s, y - 8 * s, x + 70 * s, y - 8 * s]);
+    poly(ctx, [x + 30 * s, y - 34 * s, x + 6 * s, y - 14 * s, x + 4 * s, y - 8 * s, x + 30 * s, y - 8 * s]);
+    // The body pan sits high between the fenders.
+    ctx.fillRect(x + 16 * s, y - 14 * s, L - 32 * s, 8 * s);
+    // Round fenders over both wheels.
+    for (const cx of [rear, front]) {
+      ctx.beginPath();
+      ctx.ellipse(cx, y + 2 * s, 20 * s, 20 * s, 0, Math.PI, 0);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#7a1f19';
+    ctx.fillRect(rear + 18 * s, y - 6 * s, front - rear - 36 * s, 3 * s);
+    ctx.fillStyle = '#c9cfd2';
+    ctx.fillRect(x - 1 * s, y - 8 * s, 6 * s, 3 * s);
+    ctx.fillRect(x + L - 5 * s, y - 8 * s, 6 * s, 3 * s);
     ctx.fillStyle = glass;
-    poly(ctx, [x + 30 * s, y - 20 * s, x + 40 * s, y - 34 * s, x + 54 * s, y - 38 * s, x + 54 * s, y - 20 * s]);
-    poly(ctx, [x + 58 * s, y - 20 * s, x + 58 * s, y - 38 * s, x + 70 * s, y - 35 * s, x + 80 * s, y - 20 * s]);
-    lights(ctx, x, L, y - 12 * s, s);
-    wheels(ctx, [x + 24 * s, x + L - 24 * s], ground, s, frame);
+    poly(ctx, [x + 24 * s, y - 24 * s, x + 32 * s, y - 34 * s, x + 50 * s, y - 40 * s, x + 50 * s, y - 24 * s]);
+    poly(ctx, [x + 54 * s, y - 24 * s, x + 54 * s, y - 40 * s, x + 66 * s, y - 37 * s, x + 76 * s, y - 24 * s]);
+    // Round headlight up on the front fender.
+    ctx.fillStyle = '#ffe3a1';
+    ctx.fillRect(front + 6 * s, y - 20 * s, 6 * s, 6 * s);
+    ctx.fillStyle = '#ff5a4f';
+    ctx.fillRect(rear - 14 * s, y - 16 * s, 4 * s, 6 * s);
+    wheels(ctx, [rear, front], ground, s, frame);
   },
 
-  // The drive north: a pickup with the move strapped in the bed.
-  pickup(ctx, x, ground, s, frame, glass) {
-    const L = VEHICLE_LENGTH.pickup * s;
-    const y = sill(ground, s);
-    ctx.fillStyle = '#c79a5b';
-    ctx.fillRect(x + 6 * s, y - 42 * s, 26 * s, 20 * s);
-    ctx.fillRect(x + 34 * s, y - 52 * s, 24 * s, 30 * s);
-    ctx.fillStyle = '#9c7440';
-    ctx.fillRect(x + 6 * s, y - 34 * s, 26 * s, 2 * s);
-    ctx.fillRect(x + 34 * s, y - 40 * s, 24 * s, 2 * s);
-    body(ctx, '#2f5d8a', s, [
-      x + 2 * s, y, x + 2 * s, y - 24 * s, x + 64 * s, y - 24 * s, x + 66 * s, y - 44 * s,
-      x + 92 * s, y - 44 * s, x + 102 * s, y - 24 * s, x + L - 3 * s, y - 20 * s, x + L - 1 * s, y - 4 * s,
-    ]);
+  // The move north. Drawn on the ground here; draw() lifts it into the sky.
+  plane(ctx, x, ground, s, _frame, glass, alt = 0) {
+    const L = VEHICLE_LENGTH.plane * s;
+    const yc = ground - 24 * s;
+    const white = '#f5f7f2';
+    const green = '#00673e';
+    // Tail fin and the far stabilizer behind the fuselage.
+    ctx.fillStyle = green;
+    poly(ctx, [x + 4 * s, yc - 10 * s, x + 2 * s, yc - 40 * s, x + 14 * s, yc - 40 * s, x + 38 * s, yc - 10 * s]);
+    ctx.fillStyle = '#9aa3a8';
+    poly(ctx, [x + 6 * s, yc - 2 * s, x + 26 * s, yc - 2 * s, x + 18 * s, yc + 4 * s, x + 4 * s, yc + 4 * s]);
+    // Fuselage: tapered tail, straight body, rounded nose.
+    ctx.fillStyle = white;
+    poly(ctx, [x + 24 * s, yc - 11 * s, x + 2 * s, yc - 13 * s, x + 8 * s, yc + 2 * s, x + 24 * s, yc + 11 * s]);
+    ctx.fillRect(x + 22 * s, yc - 11 * s, L - 44 * s, 22 * s);
+    ctx.beginPath();
+    ctx.ellipse(x + L - 22 * s, yc, 22 * s, 11 * s, 0, -Math.PI / 2, Math.PI / 2);
+    ctx.fill();
+    // Cheatline, windows, cockpit.
+    ctx.fillStyle = green;
+    ctx.fillRect(x + 22 * s, yc + 3 * s, L - 50 * s, 3 * s);
     ctx.fillStyle = glass;
-    poly(ctx, [x + 70 * s, y - 24 * s, x + 71 * s, y - 40 * s, x + 89 * s, y - 40 * s, x + 97 * s, y - 24 * s]);
-    lights(ctx, x, L, y - 16 * s, s);
-    wheels(ctx, [x + 26 * s, x + L - 28 * s], ground, s, frame);
+    for (let wx = x + 36 * s; wx < x + L - 34 * s; wx += 8 * s) ctx.fillRect(wx, yc - 5 * s, 4 * s, 4 * s);
+    ctx.fillStyle = '#2c3a4a';
+    poly(ctx, [x + L - 22 * s, yc - 7 * s, x + L - 10 * s, yc - 7 * s, x + L - 6 * s, yc - 3 * s, x + L - 22 * s, yc - 3 * s]);
+    // Wing and engine.
+    ctx.fillStyle = '#7d868c';
+    poly(ctx, [x + 66 * s, yc + 4 * s, x + 104 * s, yc + 4 * s, x + 82 * s, yc + 14 * s, x + 60 * s, yc + 14 * s]);
+    ctx.fillStyle = '#5d666c';
+    ctx.fillRect(x + 84 * s, yc + 9 * s, 20 * s, 8 * s);
+    ctx.fillStyle = '#c9cfd2';
+    ctx.fillRect(x + 102 * s, yc + 9 * s, 3 * s, 8 * s);
+    // Landing gear, down only near the ground.
+    if (alt > 0.35) return;
+    ctx.fillStyle = '#3a3f44';
+    for (const gx of [x + 56 * s, x + L - 30 * s]) {
+      ctx.fillRect(gx - 1 * s, yc + 10 * s, 3 * s, 8 * s);
+      ctx.fillRect(gx - 4 * s, ground - 7 * s, 9 * s, 7 * s);
+    }
   },
 
-  // New York and Jersey City: a yellow cab with a roof light and a checker band.
+  // New York: a yellow cab with a roof light and a checker band.
   cab(ctx, x, ground, s, frame, glass) {
     const L = VEHICLE_LENGTH.cab * s;
     const y = sill(ground, s);
@@ -645,20 +685,68 @@ const VEHICLES: Record<Vehicle, DrawVehicle> = {
     wheels(ctx, [x + 28 * s, x + L - 30 * s], ground, s, frame);
   },
 
-  // Miami: top down.
-  convertible(ctx, x, ground, s, frame, glass) {
-    const L = VEHICLE_LENGTH.convertible * s;
+  // Jersey City: a red minivan, tall and boxy with a sliding door.
+  minivan(ctx, x, ground, s, frame, glass) {
+    const L = VEHICLE_LENGTH.minivan * s;
     const y = sill(ground, s);
-    ctx.fillStyle = '#e9dcc0';
-    ctx.fillRect(x + 44 * s, y - 36 * s, 9 * s, 16 * s);
-    ctx.fillRect(x + 66 * s, y - 36 * s, 9 * s, 16 * s);
-    body(ctx, '#1f9a8f', s, [
-      x + 4 * s, y, x + 2 * s, y - 22 * s, x + 40 * s, y - 24 * s, x + 84 * s, y - 24 * s,
-      x + 104 * s, y - 20 * s, x + L - 3 * s, y - 16 * s, x + L - 1 * s, y - 4 * s,
+    body(ctx, '#b5302a', s, [
+      x + 3 * s, y, x + 2 * s, y - 42 * s, x + 8 * s, y - 48 * s, x + 90 * s, y - 48 * s,
+      x + 110 * s, y - 28 * s, x + L - 3 * s, y - 21 * s, x + L - 1 * s, y - 4 * s,
     ]);
     ctx.fillStyle = glass;
-    poly(ctx, [x + 84 * s, y - 24 * s, x + 92 * s, y - 42 * s, x + 96 * s, y - 42 * s, x + 90 * s, y - 24 * s]);
-    lights(ctx, x, L, y - 14 * s, s);
+    ctx.fillRect(x + 9 * s, y - 43 * s, 24 * s, 14 * s);
+    ctx.fillRect(x + 37 * s, y - 43 * s, 28 * s, 14 * s);
+    poly(ctx, [x + 69 * s, y - 29 * s, x + 69 * s, y - 43 * s, x + 89 * s, y - 43 * s, x + 103 * s, y - 29 * s]);
+    ctx.fillStyle = '#7a1f19';
+    ctx.fillRect(x + 66 * s, y - 27 * s, 2 * s, 24 * s);
+    ctx.fillRect(x + 36 * s, y - 27 * s, 30 * s, 2 * s);
+    lights(ctx, x, L, y - 17 * s, s);
+    wheels(ctx, [x + 28 * s, x + L - 30 * s], ground, s, frame);
+  },
+
+  // Miami: a black SUV, upright tailgate, roof rails.
+  suv(ctx, x, ground, s, frame, glass) {
+    const L = VEHICLE_LENGTH.suv * s;
+    const y = sill(ground, s);
+    ctx.fillStyle = RIM;
+    ctx.fillRect(x + 14 * s, y - 54 * s, 68 * s, 3 * s);
+    ctx.fillRect(x + 18 * s, y - 52 * s, 3 * s, 4 * s);
+    ctx.fillRect(x + 76 * s, y - 52 * s, 3 * s, 4 * s);
+    blackBody(ctx, s, [
+      x + 3 * s, y, x + 2 * s, y - 42 * s, x + 8 * s, y - 47 * s, x + 86 * s, y - 47 * s,
+      x + 100 * s, y - 28 * s, x + L - 3 * s, y - 24 * s, x + L - 1 * s, y - 4 * s,
+    ]);
+    ctx.fillStyle = glass;
+    ctx.fillRect(x + 9 * s, y - 42 * s, 20 * s, 13 * s);
+    ctx.fillRect(x + 33 * s, y - 42 * s, 24 * s, 13 * s);
+    poly(ctx, [x + 61 * s, y - 29 * s, x + 61 * s, y - 42 * s, x + 84 * s, y - 42 * s, x + 94 * s, y - 29 * s]);
+    ctx.fillStyle = RIM;
+    ctx.fillRect(x + 4 * s, y - 25 * s, L - 10 * s, 2 * s);
+    lights(ctx, x, L, y - 18 * s, s);
+    wheels(ctx, [x + 28 * s, x + L - 30 * s], ground, s, frame);
+  },
+
+  // Atlanta and on: a black Tesla Model 3. Cab forward: a short hood, then one long
+  // glass roofline sweeping back to a short tail.
+  tesla(ctx, x, ground, s, frame, glass) {
+    const L = VEHICLE_LENGTH.tesla * s;
+    const y = sill(ground, s);
+    blackBody(ctx, s, [
+      x + 3 * s, y, x + 2 * s, y - 20 * s, x + 12 * s, y - 24 * s, x + 20 * s, y - 26 * s,
+      x + 46 * s, y - 41 * s, x + 74 * s, y - 41 * s, x + 102 * s, y - 24 * s, x + L - 5 * s, y - 17 * s,
+      x + L - 1 * s, y - 9 * s, x + L - 1 * s, y - 3 * s,
+    ]);
+    ctx.fillStyle = glass;
+    poly(ctx, [x + 24 * s, y - 26 * s, x + 46 * s, y - 38 * s, x + 73 * s, y - 38 * s, x + 97 * s, y - 25 * s]);
+    ctx.fillStyle = BLACK;
+    ctx.fillRect(x + 62 * s, y - 38 * s, 3 * s, 13 * s);
+    ctx.fillStyle = RIM;
+    ctx.fillRect(x + 6 * s, y - 16 * s, L - 14 * s, 2 * s);
+    // Slim lamps.
+    ctx.fillStyle = '#e8f1ff';
+    ctx.fillRect(x + L - 12 * s, y - 15 * s, 9 * s, 3 * s);
+    ctx.fillStyle = '#ff5a4f';
+    ctx.fillRect(x + 3 * s, y - 19 * s, 7 * s, 3 * s);
     wheels(ctx, [x + 28 * s, x + L - 30 * s], ground, s, frame);
   },
 };
@@ -859,9 +947,16 @@ export function createScene(canvas: HTMLCanvasElement, scenes: Scene[]) {
     const glass = rgb(mix(bottom, [220, 235, 245], 0.6));
     const frame = Math.floor(camX / (WHEEL_R * s) / (Math.PI / 2)) & 1;
     const vehicle = THEMES[current].vehicle;
-    ctx.fillStyle = 'rgb(0 0 0 / 0.25)';
-    block(ctx, carX - 2 * s, ground - 2 * s, (VEHICLE_LENGTH[vehicle] + 4) * s, 5 * s);
-    crisp(ground - 72 * s, ground + 2 * s, (c) => VEHICLES[vehicle](c, carX, ground, s, frame, glass));
+    // The plane climbs as its scenery rises and comes down as it sinks: on the road at
+    // the swap, cruising above the mesas while its sign is on screen.
+    // It rolls on the road for a moment before it lifts off, and after it touches down.
+    const alt = vehicle === 'plane' ? smooth(0.15, 1, 1 - sink) : 0;
+    const base = snap(ground + (horizon * 0.6 - ground) * alt);
+    if (alt < 1) {
+      ctx.fillStyle = `rgb(0 0 0 / ${0.25 * (1 - alt)})`;
+      block(ctx, carX - 2 * s, ground - 2 * s, (VEHICLE_LENGTH[vehicle] + 4) * s * (1 - alt * 0.5), 5 * s);
+    }
+    crisp(base - 72 * s, base + 2 * s, (c) => VEHICLES[vehicle](c, carX, base, s, frame, glass, alt));
   }
 
   resize();
